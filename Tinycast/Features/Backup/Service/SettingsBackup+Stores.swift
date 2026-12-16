@@ -15,6 +15,7 @@ extension SettingsBackup {
             hyperKeyIncludesShift: s.hyperKeyIncludesShift,
             hyperKeyQuickPress: s.hyperKeyQuickPress.rawValue,
             hyperKeySecureInputCompatibility: s.hyperKeySecureInputCompatibility,
+            keyRemaps: s.keyRemaps.map(\.fields),
             emojiEnabled: s.emojiEnabled,
             emojiSkinTone: s.emojiSkinTone.rawValue,
             emojiGridColumns: s.emojiGridColumns.rawValue,
@@ -222,6 +223,10 @@ extension SettingsBackup {
         }
         if let flag = s.hyperKeySecureInputCompatibility {
             settings.hyperKeySecureInputCompatibility = flag
+            count += 1
+        }
+        if let remaps = s.keyRemaps {
+            settings.keyRemaps = remaps.compactMap(KeyRemap.init(fields:))
             count += 1
         }
         if let flag = s.emojiEnabled {

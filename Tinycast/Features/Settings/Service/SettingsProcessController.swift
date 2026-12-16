@@ -148,6 +148,8 @@ final class SettingsProcessController {
         case .restartHyperKey:
             core.hyperKey.restart()
             inspectHyperKey(diagnostics: true)
+        case .inspectKeyRemapping:
+            core.keyRemaps.refreshReport()
         case .setICloudSyncEnabled(let enabled):
             core.cloudSyncCoordinator.setEnabled(enabled)
         case .setICloudSyncIncluded(let category, let included):
@@ -431,7 +433,7 @@ final class SettingsProcessController {
             updates: MainAppStatus.Updates(
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
-            extensions: extensionsStatus())
+            extensions: extensionsStatus(), keyRemapping: core.keyRemaps.report)
     }
 
     private func extensionsStatus() -> MainAppStatus.Extensions {

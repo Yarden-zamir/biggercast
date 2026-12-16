@@ -5,6 +5,7 @@ enum SettingsAction: Codable, Sendable {
     case resetLauncherRanking
     case inspectHyperKey(diagnostics: Bool)
     case restartHyperKey
+    case inspectKeyRemapping
     case setICloudSyncEnabled(Bool)
     case setICloudSyncIncluded(SyncCategory, Bool)
     case refreshICloudSync

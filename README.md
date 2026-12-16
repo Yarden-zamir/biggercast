@@ -2,6 +2,7 @@
 > version of [Tinycast](https://github.com/abue-ammar/tinycast) by Abue Ammar, under the same
 > [AGPL-3.0](LICENSE). Fork changes since December 2026:
 >
+> - Native key remapping: [key-remapping.md](docs/features/key-remapping.md)
 > - Fork sync, releases, install and rollback: [fork.md](docs/fork.md)
 >
 > Upstream's releases, Homebrew cask and website install upstream's app, not this fork.
