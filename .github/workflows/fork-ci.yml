@@ -1,0 +1,80 @@
+name: Fork CI
+
+# A pull request runs on GitHub's merge of the head into main: the tree that would land.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upstream-workflows:
+    name: Upstream workflows stay disabled
+    if: github.repository == 'Yarden-zamir/tinycast'
+    runs-on: ubuntu-latest
+    steps:
+      - name: List active workflows outside fork-*
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          active="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows" --paginate \
+            --jq '.workflows[] | select(.state == "active") | .path' |
+            grep -v -e '^.github/workflows/fork-' -e '^dynamic/' || true)"
+          if [[ -n "$active" ]]; then
+            echo "::error::Upstream workflows are active in the fork. Run Scripts/fork/disable-upstream-workflows.sh:"
+            echo "$active"
+            exit 1
+          fi
+
+  install:
+    name: Installer
+    if: github.repository == 'Yarden-zamir/tinycast'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install, update, refuse and roll back in a scratch folder
+        run: Scripts/fork/test-install.sh
+
+  test:
+    name: Lint and test
+    if: github.repository == 'Yarden-zamir/tinycast'
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The migration check reads history and tags; blobs it never needs.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Fetch upstream tags
+        run: git fetch --quiet --tags https://github.com/abue-ammar/tinycast.git
+
+      - name: Select Xcode 27
+        run: ./Scripts/select-xcode.sh
+
+      - name: Install lint tools
+        run: command -v swiftlint >/dev/null || brew install swiftlint
+
+      - name: Lint
+        run: ./Scripts/lint.sh
+
+      - name: Test
+        # Ad-hoc signing: the suite needs no identity, and the fork's key stays with releases.
+        run: |
+          xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast \
+            -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
+            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO

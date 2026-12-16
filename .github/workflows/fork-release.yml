@@ -1,0 +1,131 @@
+name: Fork Release
+
+# Publishes `fork-v<upstream version>-<run>-<commit>` once Fork CI passes on a push to main.
+on:
+  workflow_run:
+    workflows: [Fork CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'Yarden-zamir/tinycast' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    # The signing secrets live in this environment, which deploys from main only.
+    environment: fork-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Skip a commit main has moved past or one without app changes
+        id: gate
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(gh release view -R "$GITHUB_REPOSITORY" --json targetCommitish -q .targetCommitish 2>/dev/null || true)"
+          if [[ -n "$previous" ]] && git cat-file -e "$previous" 2>/dev/null &&
+            git diff --quiet "$previous" "$SHA" -- . ':!docs' ':!*.md' ':!website'; then
+            echo "No app changes since the last release ($previous)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Select Xcode 27
+        if: steps.gate.outputs.skip != 'true'
+        run: ./Scripts/select-xcode.sh
+
+      - name: Compute version
+        if: steps.gate.outputs.skip != 'true'
+        id: meta
+        run: |
+          git fetch --quiet --tags https://github.com/abue-ammar/tinycast.git
+          # The newest upstream release this tree holds, so About names the upstream base.
+          base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*' HEAD)"
+          version="${base#v}"
+          sha="${{ github.event.workflow_run.head_sha }}"
+          tag="fork-v${version}-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${sha::7}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Import signing identity
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          P12_BASE64: ${{ secrets.FORK_SIGNING_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.FORK_SIGNING_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/fork-signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/fork.p12"
+          security import "$RUNNER_TEMP/fork.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/fork.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          existing=()
+          while IFS= read -r line; do existing+=("$(echo "$line" | tr -d ' "')"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          xcodebuild build -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
+            -destination "platform=macOS,arch=arm64" -derivedDataPath build/DerivedData -quiet \
+            CODE_SIGN_IDENTITY="Tinycast Fork" OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN --timestamp=none" \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$((100000 + GITHUB_RUN_NUMBER))" \
+            COMPILER_INDEX_STORE_ENABLE=NO
+
+      - name: Verify the signature
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          app=build/DerivedData/Build/Products/Release/Tinycast.app
+          codesign --verify --deep --strict "$app"
+          (cd "$RUNNER_TEMP" && codesign -d --extract-certificates="$RUNNER_TEMP/cert" "$GITHUB_WORKSPACE/$app")
+          test "$(shasum -a 256 "$RUNNER_TEMP/cert0" | cut -d' ' -f1)" = "$(cat Scripts/fork/signing-cert.sha256)"
+
+      - name: Package
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          cd build/DerivedData/Build/Products/Release
+          ditto -c -k --keepParent Tinycast.app "$GITHUB_WORKSPACE/Tinycast-$TAG.zip"
+          cd "$GITHUB_WORKSPACE"
+          shasum -a 256 "Tinycast-$TAG.zip" > "Tinycast-$TAG.zip.sha256"
+
+      - name: Publish
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          gh release create "$TAG" "Tinycast-$TAG.zip" "Tinycast-$TAG.zip.sha256" \
+            -R "$GITHUB_REPOSITORY" --target "$SHA" --latest \
+            --title "Tinycast fork $VERSION (build $GITHUB_RUN_NUMBER, ${SHA::7})" \
+            --notes "Built from $SHA on main after Fork CI passed. Install or update with Scripts/fork/install.sh; see docs/fork.md."
+
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/fork-signing.keychain-db" || true

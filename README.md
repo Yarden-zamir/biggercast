@@ -1,3 +1,13 @@
+> **This is a fork.** [Yarden-zamir/tinycast](https://github.com/Yarden-zamir/tinycast) is a modified
+> version of [Tinycast](https://github.com/abue-ammar/tinycast) by Abue Ammar, under the same
+> [AGPL-3.0](LICENSE). Fork changes since December 2026:
+>
+> - Fork sync, releases, install and rollback: [fork.md](docs/fork.md)
+>
+> Upstream's releases, Homebrew cask and website install upstream's app, not this fork.
+
+---
+
 <h1 align="center">
   <a href="https://tinycast.dev"><img src="docs/images/icon.png" alt="Tinycast app icon" width="128" height="128"></a><br>
   Tinycast
