@@ -78,6 +78,17 @@ Accessibility and Input Monitoring grants across updates only while the certific
 
 ## Install, update and roll back
 
+Without a checkout, as on a Mac with no Xcode:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/tinycast/main/Scripts/fork/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/tinycast/main/Scripts/fork/install.sh | bash -s -- --rollback
+```
+
+The script then reads the pinned certificate from fork `main`, the same source as the script.
+
+In a checkout:
+
 ```sh
 Scripts/fork/install.sh                # install or update to the newest fork release
 Scripts/fork/install.sh --tag <tag>    # a specific fork release
