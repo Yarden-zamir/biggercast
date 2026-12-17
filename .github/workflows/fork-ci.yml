@@ -75,6 +75,10 @@ jobs:
       - name: Test
         # Ad-hoc signing: the suite needs no identity, and the fork's key stays with releases.
         run: |
+          skips=()
+          while read -r name _; do
+            [[ -n "$name" && "$name" != \#* ]] && skips+=("-skip-testing:TinycastTests/$name")
+          done < Scripts/fork/ci-skipped-tests.txt
           xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast \
             -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
-            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO
+            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO "${skips[@]}"

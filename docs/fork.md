@@ -53,7 +53,9 @@ the pull request "chore(sync): merge abue-ammar/tinycast main". Use `--no-push` 
 `.github/workflows/fork-ci.yml` runs on each pull request to `main`, each push to `main` and on
 demand. It runs `Scripts/lint.sh` and the full test suite on GitHub's `xcode-27` runner, runs
 `Scripts/fork/test-install.sh` on `macos-latest`, and checks that no upstream workflow is active.
-Builds are ad-hoc signed and use no secrets. Both runners are free for a public repository.
+Builds are ad-hoc signed and use no secrets. Both runners are free for a public repository. The upstream
+suites that cannot pass on a hosted runner are listed with their reasons in
+`Scripts/fork/ci-skipped-tests.txt`; run them locally when a change touches what they cover.
 
 ## Fork Release
 
