@@ -768,6 +768,10 @@ apps) with real traffic lights and a lifecycle wholly its own. It does not share
 `Form` with `.formStyle(.grouped)`**, so the cards, headers, row insets and hairlines are all
 system-drawn and a pane reads exactly as macOS System Settings does.
 
+- **Give a standalone feature its own sidebar pane.** Key Remapping belongs under Features.
+  General holds app-wide preferences. Register the pane in `SettingsTab` and `SettingsSection.tabs`,
+  then use the same tab in `SettingsDetailView`, search results and section anchors. The tab's
+  stable slug opens the pane through `tinycast://settings/<slug>`.
 - **A pane asks with SwiftUI's `confirmationDialog` or `alert`, not `DialogController`.** The window
   is a stock titled one, so a system sheet on it reads as macOS does, and a sheet is window-modal
   rather than a `runModal` loop, so Carbon hotkeys never fire underneath it.

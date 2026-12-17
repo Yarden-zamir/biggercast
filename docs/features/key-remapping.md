@@ -1,8 +1,9 @@
 # Key Remapping
 
-Settings → General → **Key Remapping** sends one physical key as another, below every app. Each
-remap names a source key, a destination key and the keyboards it covers: all keyboards, the built-in
-keyboard or external keyboards. It writes the same per-keyboard `UserKeyMapping` that `hidutil`
+Open **Key Remapping** under **Features** in Settings or use `tinycast://settings/key-remapping`.
+A remap sends one physical key as another across all apps. Choose a source key, a destination key
+and the keyboards it covers. You can select all keyboards, the built-in
+keyboard or external keyboards. Tinycast writes the same per-keyboard `UserKeyMapping` that `hidutil`
 does, through the Hyper Key's `KeyboardRemapper`, so it adds no driver, event tap or permission.
 There is no timing, tap-or-hold behaviour or macro: a key is one key.
 
@@ -56,7 +57,7 @@ A keyboard counts as built in when its HID service reports `Built-In`.
 
 The main app writes the mappings, so `KeyRemapManager.report` travels to Settings in
 `MainAppStatus.keyRemapping`. A row shows the keyboards that carry its remap, **No matching keyboard
-is connected**, or why it is skipped. Opening the section re-reads the keyboards without writing to
+is connected**, or why it is skipped. Opening the pane re-reads the keyboards without writing to
 any of them, so a key that another app has since remapped shows as taken over. Tinycast does not
 poll, and it rewrites the key only when the list, the switch, the Hyper Key's keys or the session
 change again. Conflicts show while the switch is off, before anything is written.
