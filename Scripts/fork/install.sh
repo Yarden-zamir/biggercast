@@ -5,7 +5,9 @@ set -euo pipefail
 REPO="Yarden-zamir/tinycast"
 BUNDLE_ID="${TINYCAST_FORK_BUNDLE_ID:-com.abueammar.tinycast}"
 APP_NAME="Tinycast.app"
-CERT_SHA256="$(cat "$(dirname "$0")/signing-cert.sha256" 2>/dev/null || true)"
+CERT_URL="https://raw.githubusercontent.com/$REPO/main/Scripts/fork/signing-cert.sha256"
+# Beside the script in a checkout; fetched from fork main when run through curl.
+CERT_SHA256="$(cat "$(dirname "$0")/signing-cert.sha256" 2>/dev/null || curl -fsSL "$CERT_URL" 2>/dev/null || true)"
 
 app_dir="/Applications"
 state_dir="$HOME/Library/Application Support/Tinycast Fork"
