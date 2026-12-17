@@ -41,10 +41,9 @@ struct FormInputTests {
 
     @Test func focusingNeverMovesThePlaceholder() throws {
         let field = try SingleLineField()
-        let resting = field.inkBounds()
-        #expect(!resting.isNull)
+        let resting = try field.inkBounds()
         let editor = try field.focus()
-        #expect(field.inkBounds() == resting)
+        #expect(try field.inkBounds() == resting)
         #expect(field.draft.focused)
         #expect(editor.frame == field.contentRect)
     }
@@ -80,20 +79,20 @@ struct FormInputTests {
 
     @Test func leavingTheFieldClearsFocusAndKeepsThePlaceholder() throws {
         let field = try SingleLineField()
-        let resting = field.inkBounds()
+        let resting = try field.inkBounds()
         _ = try field.focus()
         field.window.makeFirstResponder(nil)
         field.render()
-        #expect(field.inkBounds() == resting)
+        #expect(try field.inkBounds() == resting)
         #expect(!field.draft.focused)
     }
 
     @Test func textAndPlaceholderShareABaseline() throws {
         let field = try SingleLineField()
-        let placeholder = field.inkBounds()
+        let placeholder = try field.inkBounds()
         field.draft.name = "Placeholder"
         field.render()
-        #expect(abs(field.inkBounds().minY - placeholder.minY) <= 1)
+        #expect(try abs(field.inkBounds().minY - placeholder.minY) <= 1)
     }
 
     // MARK: Cap-height alignment
@@ -102,16 +101,16 @@ struct FormInputTests {
     func capitalsAreVerticallyCentered(scale: CGFloat) throws {
         let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
         let pixelsPerPoint = try field.pixelsPerPoint()
-        #expect(abs(field.inkBounds().midY / pixelsPerPoint - field.height / 2) <= 0.5)
+        #expect(try abs(field.inkBounds().midY / pixelsPerPoint - field.height / 2) <= 0.5)
     }
 
     @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
     func editingKeepsTheCapHeightAlignment(scale: CGFloat) throws {
         let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
-        let resting = field.inkBounds()
+        let resting = try field.inkBounds()
         let editor = try field.focus()
         editor.setSelectedRange(NSRange(location: 1, length: 0))
-        #expect(field.inkBounds() == resting)
+        #expect(try field.inkBounds() == resting)
     }
 
     @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
@@ -122,7 +121,7 @@ struct FormInputTests {
             Text("H").font(metrics.typography.rowTitle).foregroundStyle(.white)
                 .frame(width: 300, height: field.height),
             height: field.height)
-        #expect(abs(text.inkBounds().midY - field.inkBounds().midY) <= 1)
+        #expect(try abs(text.inkBounds().midY - field.inkBounds().midY) <= 1)
     }
 
     // MARK: Text area
@@ -264,19 +263,22 @@ private final class Mounted {
         return view.subviews.lazy.compactMap { self.find(type, in: $0) }.first
     }
 
-    func inkBounds() -> CGRect {
-        guard let image = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return .null }
+    func inkBounds(sourceLocation: SourceLocation = #_sourceLocation) throws -> CGRect {
+        let image = try #require(
+            hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds), sourceLocation: sourceLocation)
         hosting.cacheDisplay(in: hosting.bounds, to: image)
         var result = CGRect.null
         for y in 0..<image.pixelsHigh {
             for x in 0..<image.pixelsWide {
-                if let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                    color.alphaComponent > 0.2, color.redComponent > 0.2
-                {
+                // Fork: glyphs on this transparent host may be dark or light.
+                if let color = image.colorAt(x: x, y: y), color.alphaComponent > 0.2 {
                     result = result.union(CGRect(x: x, y: y, width: 1, height: 1))
                 }
             }
         }
+        try #require(
+            !result.isNull && result.width < CGFloat(image.pixelsWide),
+            "Expected visible text on a transparent background", sourceLocation: sourceLocation)
         return result
     }
 }
@@ -307,7 +309,9 @@ private final class SingleLineField {
     }
 
     func render() { mounted.render() }
-    func inkBounds() -> CGRect { mounted.inkBounds() }
+    func inkBounds(sourceLocation: SourceLocation = #_sourceLocation) throws -> CGRect {
+        try mounted.inkBounds(sourceLocation: sourceLocation)
+    }
 
     func pixelsPerPoint() throws -> CGFloat {
         let image = try #require(mounted.hosting.bitmapImageRepForCachingDisplay(in: mounted.hosting.bounds))

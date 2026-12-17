@@ -178,7 +178,8 @@ channel's real state. A test must never mutate state the machine shares with the
 - **Process environment:** never `setenv`. Suites run in parallel in one process, so a variable a test
   needs travels in what it launches, as `MCPStdioTests` passes its stub's mode. The host inherits
   `xcodebuild`'s environment, not your shell's, so it has no shell `PATH`: a `NodeScript` from
-  `Support/` installs a Node stub with the shell's `node` linked beside it.
+  `Support/` installs a Node stub with the shell's `node` linked beside it. The test host resolves
+  Node once. Each test still owns its stub process and scratch files.
 - **Peers:** a suite never relaunches the host to play the other side of a pipe. A stub script in
   `Fixtures/` stands in, as `DictationWorkerTests`' worker and `AIProviderTests`' Codex app-server do.
 - **Pasteboard:** `NSPasteboard.withUniqueName()`. Never `NSPasteboard.general`.
@@ -418,13 +419,14 @@ Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitu
 | Largest view / owner                      | `RootPaletteView` 662 lines, `AppCore` 284 lines                                                                                                                     |
 | Comment density                           | 1,653 of 27,289 source lines (6.1%)                                                                                                                                  |
 | The old harness suite                     | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                               |
-| `PaletteSelectionTests`                   | 4,902 cases in 39 tests (a tripwire: a change in this count means a modelled screen shape moved)                                                                     |
+| `PaletteSelectionTests`                   | 1,974 cases in 35 tests, including 732 grid shapes checked in both directions                                                                                       |
 | `SnippetKeywordPolicy` match              | 7 µs/keystroke at 50 keywords, 59 µs at 1,000; the `lowercased()` is 0.09 µs of it                                                                                   |
 | `ClipboardStore.pinnedItems`              | 27–127 µs per uncached search, 1,000-row window; no cache earns its invalidation yet                                                                                 |
 | Rendered Notes editor, 100,000 characters | 30 ms install and full restyle; 7.5, 5.9 and 3.3 ms per character typed at the end, middle and start (5.2, 3.1 and 0.6 ms with rendering off); 0.6 ms per caret move |
 | `count items of trash`                    | 5,000 ms against a cold Finder on an _empty_ Trash, 110 ms warm: why AppleScript is detached                                                                         |
 
-The `PaletteSelectionTests` count was taken after the Swift Testing migration, from the result bundle:
+The fork checks the exact vertical destination for every cell, including short rows and both ends.
+The `PaletteSelectionTests` count comes from the result bundle.
 `xcrun xcresulttool get test-results tests --path <bundle>` lists each argument case.
 
 Launch time, allocation counts and RSS have never been captured as numbers. The signposts are in place,
@@ -752,6 +754,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   two and four spaces, quote bars, a code band with its language label, and a rule
 - The caret's line shows raw Markdown in the tertiary colour and re-renders when the caret leaves; a
   multi-line selection reveals every selected line, and Select All shows the whole source
+- Click the start of a rendered bullet twice and type. The marker stays intact and the text
+  follows it. The fixture tests TextKit hit testing and the selection delegate. This check also
+  exercises the native mouse event loop.
 - Dragging a selection across rendered lines does not jump under the pointer; the lines reveal on
   mouse-up
 - Clicking another app renders the whole note; clicking back reveals the caret line again
