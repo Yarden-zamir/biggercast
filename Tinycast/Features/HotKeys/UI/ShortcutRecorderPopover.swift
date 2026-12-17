@@ -73,6 +73,16 @@ struct ShortcutRecorderPopover: View {
     }
 
     private var state: State {
+        if hotKeys.physicalRecording != nil {
+            return State(
+                caps: ["A"], label: capture.physicalError ?? String(localized: "Press one key"),
+                isExample: true, tint: capture.physicalError == nil ? nil : .orange)
+        }
+        if let pending = capture.pendingBare {
+            return .binding(
+                .combo(pending), label: String(localized: "Overrides typing. Press Return to confirm."),
+                tint: .orange)
+        }
         if let conflict = capture.conflict {
             return .binding(conflict.binding, label: conflict.owner, tint: .orange)
         }
@@ -110,7 +120,7 @@ private struct ShortcutRecorderPopoverHost: ViewModifier {
             GeometryReader { proxy in
                 ShortcutRecorderPopoverLayer(
                     placement: anchor.map { placement(field: proxy[$0], in: proxy.size) },
-                    recordingAction: hotKeys.recordingAction)
+                    isRecording: hotKeys.isRecording)
             }
             // Informational: clicks fall through to the session's mouse monitor, which closes.
             .allowsHitTesting(false)
@@ -128,7 +138,7 @@ private struct ShortcutRecorderPopoverHost: ViewModifier {
 /// Retains the last anchor while the callout animates away from it.
 private struct ShortcutRecorderPopoverLayer: View {
     let placement: CalloutPlacement?
-    let recordingAction: HotKeyAction?
+    let isRecording: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var presentedPlacement: CalloutPlacement?
@@ -146,11 +156,11 @@ private struct ShortcutRecorderPopoverLayer: View {
             }
         }
         .onChange(of: placement, initial: true) { _, placement in
-            guard let placement, recordingAction != nil else { return }
+            guard let placement, isRecording else { return }
             present(at: placement)
         }
-        .onChange(of: recordingAction, initial: true) { _, recordingAction in
-            if recordingAction == nil {
+        .onChange(of: isRecording, initial: true) { _, isRecording in
+            if !isRecording {
                 withAnimation(exitAnimation) { isVisible = false }
             } else if let placement {
                 present(at: placement)
@@ -179,7 +189,7 @@ private struct ShortcutRecorderPopoverLayer: View {
         guard !isVisible else { return }
         Task { @MainActor in
             await Task.yield()
-            guard recordingAction != nil, presentedPlacement == placement else { return }
+            guard isRecording, presentedPlacement == placement else { return }
             withAnimation(entryAnimation) { isVisible = true }
         }
     }

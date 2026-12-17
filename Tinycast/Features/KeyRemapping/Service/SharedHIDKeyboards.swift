@@ -9,6 +9,8 @@ final class SharedHIDKeyboards {
 
     var keyboards: [HIDEventSystem.Keyboard] { system?.keyboards ?? [] }
 
+    func activeMappings() -> [UInt64: [HIDKeyMapping]] { system?.activeMappings() ?? [:] }
+
     /// Nil when this macOS lacks the HID SPI, which the remapper reports as a failed write.
     func makeView() -> View? {
         guard system != nil else { return nil }

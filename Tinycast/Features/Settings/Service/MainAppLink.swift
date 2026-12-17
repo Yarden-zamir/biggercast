@@ -179,6 +179,8 @@ final class MainAppLink {
             calls[id]?.onProgress(event)
         case .reply(let id, let reply):
             calls.removeValue(forKey: id)?.reply.resume(returning: reply)
+        case .physicalKeysReady(let id):
+            if core.hotKeys.physicalRecording == id { core.hotKeys.capture.physicalReady = true }
         case .readyToClose:
             finishClosing()
         case .status(let status):
@@ -191,11 +193,11 @@ final class MainAppLink {
 
     private func observeRecording() {
         guard acceptsRequests else { return }
-        let isRecording = withObservationTracking {
-            core.hotKeys.recordingAction != nil
+        let (isRecording, physical) = withObservationTracking {
+            (core.hotKeys.isRecording, core.hotKeys.physicalRecording)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.observeRecording() }
         }
-        link.send(.recordingShortcut(isRecording))
+        link.send(.recordingShortcut(isRecording, physical: physical))
     }
 }

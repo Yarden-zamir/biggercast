@@ -42,8 +42,9 @@ final class HotKeyManager {
     var onBindingEdit: ((HotKeyAction, HotKeyBinding?) -> Void)?
 
     private struct Recording: Equatable {
-        let action: HotKeyAction
+        let action: HotKeyAction?
         let mode: ShortcutCaptureSession.Mode
+        var physicalID: UUID?
     }
 
     /// The recorder currently capturing, which also pauses both engines.
@@ -52,9 +53,25 @@ final class HotKeyManager {
         set { recording = newValue.map { Recording(action: $0, mode: .field) } }
     }
 
+    // Fork: physical capture uses the same exclusive session without inventing a launch action.
+    var physicalRecording: UUID? { recording?.physicalID }
+    @ObservationIgnored private var acceptPhysical: ((RemapKey) -> Bool)?
+
+    func recordPhysical(_ id: UUID, accept: @escaping (RemapKey) -> Bool) {
+        acceptPhysical = accept
+        recording = Recording(action: nil, mode: .field, physicalID: id)
+    }
+
+    func finishPhysical(_ key: RemapKey) -> Bool {
+        guard physicalRecording != nil, acceptPhysical?(key) == true else { return false }
+        recording = nil
+        return true
+    }
+
     private var recording: Recording? {
         didSet {
             guard recording != oldValue else { return }
+            if recording?.physicalID == nil { acceptPhysical = nil }
             applyPause()
             if let recording {
                 capture.start(action: recording.action, mode: recording.mode, hotKeys: self)
@@ -72,7 +89,7 @@ final class HotKeyManager {
         }
     }
 
-    var isRecording: Bool { recordingAction != nil || isRecordingInSettings }
+    var isRecording: Bool { recording != nil || isRecordingInSettings }
 
     let modifierTapMonitor: ModifierTapMonitor
     let capture = ShortcutCaptureSession()

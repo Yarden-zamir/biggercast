@@ -8,13 +8,14 @@ enum SettingsWire {
         case status(MainAppStatus)
         case extensionProgress(UUID, ExtensionCallEvent)
         case reply(UUID, Reply)
+        case physicalKeysReady(UUID)
         case readyToClose
     }
 
     enum ToMainApp: Codable, Sendable {
         case changed(SharedChange)
         /// Sent at once, never debounced: the main app's shortcuts go quiet before a key lands.
-        case recordingShortcut(Bool)
+        case recordingShortcut(Bool, physical: UUID?)
         case perform(SettingsAction)
         case call(UUID, Call)
         case cancelCall(UUID)

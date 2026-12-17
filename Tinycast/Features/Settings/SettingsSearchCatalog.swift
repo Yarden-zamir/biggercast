@@ -108,8 +108,8 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + iCloudSync + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + widgets + clipboard + permissions + snippets + fileSearch
-        + windowManagement
-        + navigation + notes + calendar + emoji + ai + quickActions + dictation + extensions
+        + windowManagement + navigation + keyRemapping
+        + notes + calendar + emoji + ai + quickActions + dictation + extensions
         + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -177,11 +177,6 @@ enum SettingsSearchCatalog {
         .init(
             .generalHyperKey, "Secure Input Compatibility",
             keywords: ["password", "secure input", "right control"]),
-        .init(
-            .generalKeyRemapping, "Remap keys",
-            keywords: [
-                "remap", "karabiner", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"
-            ]),
         .init(
             .generalCalculator, "Number format",
             keywords: ["decimal", "comma", "separator", "locale", "region", "thousands"]),
@@ -458,6 +453,15 @@ enum SettingsSearchCatalog {
         .init(
             .snippetsLibrary, "Snippets Folder",
             keywords: ["reveal", "finder", "markdown", "files", "location", "path", "dotfiles"])
+    ]
+
+    private static let keyRemapping: [SettingsSearchEntry] = [
+        .init(pane: .keyRemapping, keywords: ["keyboard", "key mapping", "swap keys", "karabiner"]),
+        .init(
+            .keyRemappingKeys, "Remap keys",
+            keywords: [
+                "remap", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"
+            ])
     ]
 
     private static let navigation: [SettingsSearchEntry] = [

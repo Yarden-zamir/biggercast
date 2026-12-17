@@ -768,6 +768,10 @@ apps) with real traffic lights and a lifecycle wholly its own. It does not share
 `Form` with `.formStyle(.grouped)`**, so the cards, headers, row insets and hairlines are all
 system-drawn and a pane reads exactly as macOS System Settings does.
 
+- **Give a standalone feature its own sidebar pane.** Key Remapping belongs under Features.
+  General holds app-wide preferences. Register the pane in `SettingsTab` and `SettingsSection.tabs`,
+  then use the same tab in `SettingsDetailView`, search results and section anchors. The tab's
+  stable slug opens the pane through `tinycast://settings/<slug>`.
 - **A pane asks with SwiftUI's `confirmationDialog` or `alert`, not `DialogController`.** The window
   is a stock titled one, so a system sheet on it reads as macOS does, and a sheet is window-modal
   rather than a `runModal` loop, so Carbon hotkeys never fire underneath it.
@@ -947,6 +951,9 @@ the cap and the behaviour come from one `.keyboardShortcut`, so the drift is str
 See [features/window-layouts.md](features/window-layouts.md#the-editor).
 
 ### The shortcut recorder callout
+
+Use `ShortcutRecorder` for every new key or shortcut field. Choose its physical mode
+for one-key remaps. Keep fallback choices for missing keys secondary to recording.
 
 `ShortcutRecorder` is a **120pt** field showing only the binding. A single modifier binding puts a small
 L/R beside its glyph inside the same cap; double presses show only the two glyphs. The side follows

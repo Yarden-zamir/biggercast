@@ -3,7 +3,24 @@ import SwiftUI
 
 /// Deliberately not a focusable control. See docs/features/hotkeys.md#recorder.
 struct ShortcutRecorder: View {
-    let action: HotKeyAction
+    private let action: HotKeyAction?
+    private let physicalKey: RemapKey?
+    private let accept: ((RemapKey) -> Bool)?
+    @State private var fieldID = UUID()
+
+    init(action: HotKeyAction, isQuiet: Bool = false) {
+        self.action = action
+        self.isQuiet = isQuiet
+        physicalKey = nil
+        accept = nil
+    }
+
+    init(physicalKey: RemapKey?, accept: @escaping (RemapKey) -> Bool) {
+        action = nil
+        self.physicalKey = physicalKey
+        self.accept = accept
+    }
+
     /// Drops the empty well's fill: a column of identical pills reads louder than its rows.
     var isQuiet = false
 
@@ -11,7 +28,20 @@ struct ShortcutRecorder: View {
     @Environment(\.shortcutDeepLink) private var deepLink
     @State private var hovered = false
 
-    private var isRecording: Bool { hotKeys.recordingAction == action }
+    private var isRecording: Bool {
+        if let action { return hotKeys.recordingAction == action }
+        return hotKeys.physicalRecording == fieldID
+    }
+
+    private func toggle() {
+        if isRecording {
+            hotKeys.recordingAction = nil
+        } else if let action {
+            hotKeys.recordingAction = action
+        } else if let accept {
+            hotKeys.recordPhysical(fieldID, accept: accept)
+        }
+    }
 
     /// Sits back a shade until pointed at, without reading as something you cannot press.
     private var unsetInk: Color {
@@ -22,7 +52,8 @@ struct ShortcutRecorder: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.menu, style: .continuous)
         // The width is kept either way, so a column of recorders stays aligned as they fill in.
-        let showsFill = !isQuiet || isRecording || hovered || hotKeys.binding(for: action) != nil
+        let showsFill =
+            !isQuiet || isRecording || hovered || action.flatMap { hotKeys.binding(for: $0) } != nil
         content
             .padding(.horizontal, Theme.Spacing.sm + 1)
             .frame(width: Theme.Size.shortcutRecorder, height: 24)
@@ -34,7 +65,9 @@ struct ShortcutRecorder: View {
             // An over-long binding truncates rather than resizing the field.
             .clipShape(shape)
             .contentShape(shape)
-            .onTapGesture { hotKeys.recordingAction = isRecording ? nil : action }
+            .onTapGesture { toggle() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { toggle() }
             .onHover { hovered = $0 }
             .anchorPreference(key: ShortcutRecorderAnchorKey.self, value: .bounds) {
                 isRecording ? $0 : nil
@@ -43,11 +76,11 @@ struct ShortcutRecorder: View {
             .onDisappear { if isRecording { hotKeys.recordingAction = nil } }
             // A reused table row can hand this field another action while the old one records.
             .onChange(of: action) { old, _ in
-                if hotKeys.recordingAction == old { hotKeys.recordingAction = nil }
+                if let old, hotKeys.recordingAction == old { hotKeys.recordingAction = nil }
             }
             .animation(.easeOut(duration: 0.12), value: hovered)
             .contextMenu {
-                if let deepLink, let url = deepLink.url(action) {
+                if let action, let deepLink, let url = deepLink.url(action) {
                     Button("Copy Deeplink", systemImage: "link") { deepLink.copy(url) }
                 }
             }
@@ -55,8 +88,10 @@ struct ShortcutRecorder: View {
 
     @ViewBuilder
     private var content: some View {
-        if let binding = hotKeys.binding(for: action) {
-            boundLabel(binding)
+        if let action, let binding = hotKeys.binding(for: action) {
+            boundLabel(binding, action: action)
+        } else if let physicalKey, !isRecording {
+            caps([physicalKey.title], prefix: nil)
         } else {
             Text(isRecording ? "Waiting for a shortcut…" : "Record Hotkey")
                 .font(Theme.Typography.keyCap)
@@ -65,7 +100,27 @@ struct ShortcutRecorder: View {
         }
     }
 
-    private func boundLabel(_ binding: HotKeyBinding) -> some View {
+    private func caps(_ keys: [String], prefix: String?) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            ForEach(Array(keys.enumerated()), id: \.offset) { _, cap in
+                KeyCapChip.Label(text: cap, prefix: prefix)
+                    .font(Theme.Typography.keyCap)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .frame(
+                        minWidth: Theme.Size.recorderKeyCap, minHeight: Theme.Size.recorderKeyCap
+                    )
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: Theme.Radius.recorderKeyCap, style: .continuous
+                        )
+                        .fill(Color.primary.opacity(0.08))
+                    )
+            }
+        }
+    }
+
+    private func boundLabel(_ binding: HotKeyBinding, action: HotKeyAction) -> some View {
         HStack(spacing: Theme.Spacing.xs) {
             // A modifier-only binding is dead without the grant, so say so where the binding is.
             if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
@@ -79,25 +134,9 @@ struct ShortcutRecorder: View {
                 .accessibilityLabel("Open “\(Permissions.appControlName)” settings")
                 .help("Check “\(Permissions.appControlName)” for modifier-only shortcuts.")
             }
-            HStack(spacing: Theme.Spacing.xs) {
-                ForEach(Array(binding.recorderKeycaps.enumerated()), id: \.offset) { _, cap in
-                    KeyCapChip.Label(text: cap, prefix: binding.recorderPrefix)
-                        .font(Theme.Typography.keyCap)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, Theme.Spacing.xs)
-                        .frame(
-                            minWidth: Theme.Size.recorderKeyCap, minHeight: Theme.Size.recorderKeyCap
-                        )
-                        .background(
-                            RoundedRectangle(
-                                cornerRadius: Theme.Radius.recorderKeyCap, style: .continuous
-                            )
-                            .fill(Color.primary.opacity(0.08))
-                        )
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(binding.keycaps.joined(separator: " "))
+            caps(binding.recorderKeycaps, prefix: binding.recorderPrefix)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(binding.keycaps.joined(separator: " "))
         }
         .frame(maxWidth: .infinity)
         // Overlaid, not a row member, so it costs the caps no width.

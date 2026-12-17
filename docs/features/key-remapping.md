@@ -1,10 +1,15 @@
 # Key Remapping
 
-Settings → General → **Key Remapping** sends one physical key as another, below every app. Each
-remap names a source key, a destination key and the keyboards it covers: all keyboards, the built-in
-keyboard or external keyboards. It writes the same per-keyboard `UserKeyMapping` that `hidutil`
-does, through the Hyper Key's `KeyboardRemapper`, so it adds no driver, event tap or permission.
-There is no timing, tap-or-hold behaviour or macro: a key is one key.
+Open **Key Remapping** under **Features** in Settings or use `tinycast://settings/key-remapping`.
+Click **Add Remap**. Click the first **Record Hotkey** field and press the physical key.
+Click the second field and press the key it should send. Each field takes one key, including
+left or right Command, Control, Option and Shift. Use the arrow menu for Escape or a key
+your keyboard lacks, such as F17. Choose the keyboards and click **Add Remap** to save.
+Cancel discards the draft. Existing rows update when you record a replacement.
+
+Tinycast pauses its mappings during recording so that pressing an already mapped key
+records the original. Escape, clicking away or closing Settings ends capture. Tinycast
+restores the mappings even if the Settings process disconnects.
 
 ## Invariants
 
@@ -54,9 +59,15 @@ A keyboard counts as built in when its HID service reports `Built-In`.
 
 ## Status
 
+macOS can store all requested mappings while applying only some of them. Tinycast checks
+the active keyboard filter for each connected device. **Check mappings** means at least
+one mapping could not be verified. If you see **Open Input Monitoring**, allow Tinycast
+in System Settings → Privacy & Security → Input Monitoring and reopen Tinycast.
+Only Tinycast needs this grant.
+
 The main app writes the mappings, so `KeyRemapManager.report` travels to Settings in
 `MainAppStatus.keyRemapping`. A row shows the keyboards that carry its remap, **No matching keyboard
-is connected**, or why it is skipped. Opening the section re-reads the keyboards without writing to
+is connected**, or why it is skipped. Opening the pane re-reads the keyboards without writing to
 any of them, so a key that another app has since remapped shows as taken over. Tinycast does not
 poll, and it rewrites the key only when the list, the switch, the Hyper Key's keys or the session
 change again. Conflicts show while the switch is off, before anything is written.

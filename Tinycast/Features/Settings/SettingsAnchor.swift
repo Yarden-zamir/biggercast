@@ -18,7 +18,7 @@ extension SettingsAnchor {
     static let generalGlobalShortcuts = Self(tab: .general, title: "Global Shortcuts")
     static let generalSearch = Self(tab: .general, title: "Search")
     static let generalHyperKey = Self(tab: .general, title: "Hyper Key")
-    static let generalKeyRemapping = Self(tab: .general, title: "Key Remapping")
+    static let keyRemappingKeys = Self(tab: .keyRemapping, title: "Key Remapping")
     static let generalAppearance = Self(tab: .general, title: "Appearance")
     static let generalCompactShortcuts = Self(tab: .general, title: "Compact Shortcuts")
     static let generalCalculator = Self(tab: .general, title: "Calculator")

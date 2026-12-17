@@ -27,7 +27,9 @@ struct KeyRemap: Equatable, Sendable {
 
     /// An Unchanged remap stays Unchanged, so picking a source never remaps the old key by accident.
     func withSource(_ source: RemapKey) -> KeyRemap {
-        KeyRemap(source: source, destination: isUnchanged ? source : destination, keyboards: keyboards)
+        KeyRemap(
+            source: source, destination: isUnchanged && source.isDestination ? source : destination,
+            keyboards: keyboards)
     }
 
     init(source: RemapKey, destination: RemapKey, keyboards: KeyboardScope = .all) {
@@ -135,6 +137,7 @@ struct KeyRemapReport: Codable, Equatable, Sendable {
         case unavailable
         /// Another user's session is in front.
         case paused
+        case recording
     }
 
     var status: Status = .off
@@ -146,6 +149,10 @@ struct KeyRemapReport: Codable, Equatable, Sendable {
     var takenOver: [Int: [String]] = [:]
     /// Karabiner seizes the keyboards it manages, so a remap on them never reaches an app.
     var karabinerRunning = false
+    var unconfirmed: Set<Int> = []
+    var unverifiable: Set<Int> = []
+    var needsReview: Bool { !unconfirmed.isEmpty || !unverifiable.isEmpty }
+    var needsInputMonitoring = false
 }
 
 /// Spelled `{"from": "capsLock", "to": "grave", "keyboards": "all"}` in settings.json.

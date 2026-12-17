@@ -81,10 +81,19 @@ final class SettingsProcessController {
         }
     }
 
+    private func setPhysicalRecording(_ recording: Bool) {
+        if recording { core.keyRemaps.recordingPhysicalKey = true }
+        core.hyperKey.setPhysicalRecording(recording)
+        if !recording { core.keyRemaps.recordingPhysicalKey = false }
+    }
+
     private func receive(_ message: SettingsWire.ToMainApp) {
         switch message {
         case .changed(let change): mirror?.apply(change)
-        case .recordingShortcut(let recording): core.hotKeys.isRecordingInSettings = recording
+        case .recordingShortcut(let recording, let physical):
+            core.hotKeys.isRecordingInSettings = recording
+            setPhysicalRecording(physical != nil)
+            if let physical { link?.send(.physicalKeysReady(physical)) }
         case .perform(let action): perform(action)
         case .call(let id, let call): start(call, id: id)
         case .cancelCall(let id):
@@ -128,6 +137,7 @@ final class SettingsProcessController {
         generation += 1
         // A Settings process that died mid-recording would otherwise leave every shortcut off.
         core.hotKeys.isRecordingInSettings = false
+        setPhysicalRecording(false)
         if let reopen {
             launch(reopen)
         } else if showFailure {

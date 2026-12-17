@@ -163,12 +163,28 @@ struct SettingsHistoryTests {
     @Test(arguments: [
         ("hyper", SettingsTab.general), ("caps lock", .general), ("launch at login", .general),
         ("automatically check for updates", .general), ("popup", .general),
+        ("key remapping", .keyRemapping), ("remap keys", .keyRemapping), ("karabiner", .keyRemapping),
         ("paste history", .clipboard), ("window manage", .windowManagement),
         ("skin tone", .emoji), ("enable emoji search", .emoji), ("mcp", .ai)
     ])
     func knownSearchTermsFindTheirPaneFirst(_ query: String, _ tab: SettingsTab) throws {
         let first = try #require(SettingsSearchCatalog.results(for: query).first)
         #expect(first.tab == tab)
+    }
+
+    @Test func keyRemappingLinkAndSearchReachTheSameFeature() throws {
+        let tab = try #require(SettingsTab(slug: "key-remapping"))
+        #expect(tab == .keyRemapping)
+        #expect(SettingsSection.features.tabs.contains(tab))
+        let result = try #require(SettingsSearchCatalog.results(for: "hidutil").first)
+        let target = try #require(result.target)
+        #expect(target.tab == tab)
+        let navigation = SettingsNavigationState(tab: .general)
+        navigation.select(result.tab, revealing: target)
+        #expect(navigation.tab == tab)
+        #expect(navigation.scrollRequest?.target == target)
+        navigation.goBack()
+        #expect(navigation.tab == .general)
     }
 
     @Test func catalogAnchorsBelongToThePaneThatOffersThem() {

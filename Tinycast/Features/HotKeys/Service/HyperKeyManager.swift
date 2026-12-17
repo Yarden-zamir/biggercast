@@ -37,7 +37,7 @@ final class HyperKeyManager: HealthCheckable {
     @ObservationIgnored private var pauseReasons: Set<PauseReason> = []
 
     private enum PauseReason {
-        case asleep, screenLocked, sessionInactive
+        case asleep, screenLocked, sessionInactive, physicalRecording
     }
 
     init(settings: AppSettings, hotKeys: HotKeyManager) {
@@ -289,6 +289,12 @@ final class HyperKeyManager: HealthCheckable {
             }
         ]
         observeBlockingApps()
+    }
+
+    // Fork: capture the physical key before Hyper turns it into a chord or F18.
+    func setPhysicalRecording(_ recording: Bool) {
+        guard pauseReasons.contains(.physicalRecording) != recording else { return }
+        if recording { pause(.physicalRecording) } else { resume(.physicalRecording) }
     }
 
     private func pause(_ reason: PauseReason) {

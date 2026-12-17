@@ -12,11 +12,13 @@ struct KeyShortcut: Hashable, Sendable {
         self.carbonModifiers = carbonModifiers & Self.allModifiers
     }
 
-    /// Captures from a key-down, or nil: one of ⌘⌥⌃🌐 is required, bar function keys.
-    init?(keyCode: Int, modifierFlags: NSEvent.ModifierFlags) {
+    /// Only an explicit field recording can opt into capturing a bare typing key.
+    init?(keyCode: Int, modifierFlags: NSEvent.ModifierFlags, allowBare: Bool = false) {
         let flags = modifierFlags.intersection([.command, .option, .control, .shift, .function])
         let hasCommandingModifier = !flags.isDisjoint(with: [.command, .option, .control, .function])
-        guard hasCommandingModifier || Self.isFunctionKey(keyCode) else { return nil }
+        guard hasCommandingModifier || Self.isFunctionKey(keyCode) || (allowBare && flags.isEmpty) else {
+            return nil
+        }
         self.init(carbonKeyCode: keyCode, carbonModifiers: Self.carbonModifiers(from: flags))
     }
 
