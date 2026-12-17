@@ -44,6 +44,34 @@ final class HIDEventSystem {
         }
     }
 
+    // Fork: the service property can echo rejected writes. Check what the keyboard filter applies.
+    func activeMappings() -> [UInt64: [HIDKeyMapping]] {
+        let value = functions.copyClientProperty?(opaque(client), "ServiceRecords" as CFString)?
+            .takeRetainedValue()
+        return Self.filterMappings(from: value)
+    }
+
+    static func filterMappings(from value: Any?) -> [UInt64: [HIDKeyMapping]] {
+        var result: [UInt64: [HIDKeyMapping]] = [:]
+        for record in value as? [[String: Any]] ?? [] {
+            guard let id = record["IORegistryEntryID"] as? NSNumber,
+                let filters = record["ServiceFilterDebug"] as? [[String: Any]]
+            else { continue }
+            for filter in filters {
+                guard let plugin = filter["plugin"] as? [String: Any],
+                    plugin["Class"] as? String == "IOHIDKeyboardFilter",
+                    let entries = plugin["UserKeyMapping"] as? [[String: NSNumber]]
+                else { continue }
+                let mappings = entries.compactMap { entry -> HIDKeyMapping? in
+                    guard let source = entry["Src"], let destination = entry["Dst"] else { return nil }
+                    return HIDKeyMapping(source: source.uint64Value, destination: destination.uint64Value)
+                }
+                if mappings.count == entries.count { result[id.uint64Value] = mappings }
+            }
+        }
+        return result
+    }
+
     func keyMappings(of keyboard: Keyboard) -> [HIDKeyMapping] {
         HIDKeyMapping.mappings(from: property(Property.userKeyMapping, of: keyboard.service))
     }
@@ -134,6 +162,7 @@ private struct Functions {
     let copyServices: CopyServices
     let conformsTo: ConformsTo
     let copyProperty: CopyProperty
+    let copyClientProperty: CopyProperty?
     let registryID: RegistryID
     let setProperty: SetProperty
     let registerDeviceMatching: RegisterDeviceMatching
@@ -165,6 +194,7 @@ private struct Functions {
         self.copyServices = copyServices
         self.conformsTo = conformsTo
         self.copyProperty = copyProperty
+        self.copyClientProperty = symbol("IOHIDEventSystemClientCopyProperty")
         self.registryID = registryID
         self.setProperty = setProperty
         self.registerDeviceMatching = registerDeviceMatching

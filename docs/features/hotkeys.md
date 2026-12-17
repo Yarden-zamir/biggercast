@@ -444,21 +444,30 @@ outlives the process, so `applicationWillTerminate` takes it off every keyboard 
 
 ## Recorder
 
+In a **Record Hotkey** field, press a key by itself and confirm with Return.
+A bare shortcut can take that key away from normal typing across apps. Escape cancels,
+Delete clears a shortcut, and function keys and modified chords still commit immediately.
+The onboarding listener lets ordinary typing pass through.
+
+[Key Remapping](key-remapping.md) uses the same field, callout and capture session.
+Its physical mode waits for the main app to pause mappings before accepting input.
+Physical keys never enter the global shortcut registry.
+
 The settings recorder (`Features/HotKeys/UI/ShortcutRecorder.swift`) is deliberately **not** a focusable
-control: the active recorder is `HotKeyManager.recordingAction` state, and keys are captured by local
+control: `HotKeyManager` owns the active recorder, and keys are captured by local
 NSEvent monitors while both engines are paused. It records combos and single or double modifier taps,
 including their reported side, by feeding its `.flagsChanged` / `.keyDown` monitors into the same pure detectors
 as the global monitor, so recording needs no event tap and no permission. Its `.keyUp` monitor only
 tracks the Hyper key's F18 release; see [Secure Input](#secure-input).
 
-Setting `recordingAction` is what starts and stops the capture, so there is exactly **one**
+The manager starts and stops capture, so there is exactly **one**
 `ShortcutCaptureSession` (`HotKeys/Service/`) for the app rather than one per row, which is what lets the
 callout above the field render the live state from outside the row that opened it. The field itself
 only ever shows the binding; the prompt, the live preview and the conflict message all live in the
 callout. See [ui.md](../ui.md#the-shortcut-recorder-callout).
 
 Settings records in its own process, where `reloadBindings()` reads the bindings without starting
-the shortcut engines. Its `recordingAction` is sent to the main app the moment it
+the shortcut engines. Its recording state is sent to the main app the moment it
 changes and sets `isRecordingInSettings`, which pauses the main app's engines exactly as a local recorder
 does. The main app clears it if Settings' process ends mid-recording. Settings sends the action and
 the binding to the main app, which updates the registration and saves the shortcut. The recorder

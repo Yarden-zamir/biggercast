@@ -72,7 +72,15 @@ struct HotKeyTests {
         #expect(spelling.binding(from: "cmd++") == Self.combo(kVK_ANSI_Equal, cmdKey))
     }
 
-    @Test(arguments: ["k", "shift+k", "cmd+", "cmd+nope", "cmd+key-999", "double-tap fn", "left cmd+k"])
+    @Test(arguments: [kVK_ANSI_K, kVK_ANSI_1, kVK_ANSI_Slash, kVK_Space])
+    func bareKeysRoundTripOnlyWhenRequested(_ code: Int) throws {
+        #expect(KeyShortcut(keyCode: code, modifierFlags: []) == nil)
+        let key = try #require(KeyShortcut(keyCode: code, modifierFlags: [], allowBare: true))
+        #expect(key.carbonModifiers == 0)
+        #expect(Self.plain.binding(from: Self.plain.text(for: .combo(key))) == .combo(key))
+    }
+
+    @Test(arguments: ["shift+k", "cmd+", "cmd+nope", "cmd+key-999", "double-tap fn", "left cmd+k"])
     func whatTheRecorderRefusesDoesNotRead(_ text: String) {
         #expect(Self.plain.binding(from: text) == nil)
     }

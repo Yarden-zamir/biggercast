@@ -73,7 +73,7 @@ struct HotKeySpelling: Sendable {
         var tokens = spelled.split(separator: "+", omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces) }
         // "cmd++" names the plus key itself, which the split leaves as two empty tokens.
-        if tokens.count > 2, tokens.suffix(2).allSatisfy(\.isEmpty) {
+        if tokens.count >= 2, tokens.suffix(2).allSatisfy(\.isEmpty) {
             tokens.removeLast(2)
             tokens.append("+")
         }
@@ -91,7 +91,7 @@ struct HotKeySpelling: Sendable {
             }
         }
         let commanding = modifiers & (cmdKey | optionKey | controlKey | kEventKeyModifierFnMask)
-        guard commanding != 0 || KeyShortcut.isFunctionKey(keyCode) else { return nil }
+        guard modifiers == 0 || commanding != 0 || KeyShortcut.isFunctionKey(keyCode) else { return nil }
         return KeyShortcut(carbonKeyCode: keyCode, carbonModifiers: modifiers)
     }
 

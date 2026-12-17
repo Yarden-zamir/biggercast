@@ -2,6 +2,7 @@ import Carbon.HIToolbox
 import CoreFoundation
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Tinycast
@@ -472,6 +473,100 @@ struct HotKeyDispatchTests {
         #expect(manager.recordingAction == .togglePalette)
         manager.recordingAction = nil
         #expect(manager.recordingAction == nil)
+    }
+
+    @Test func bareTypingKeysRequireConfirmationAndDispatchOnce() throws {
+        let scratch = try ScratchDefaults("bare-key")
+        let (manager, center) = Self.manager(on: scratch.defaults)
+        manager.activate()
+        let original = manager.binding(for: .togglePalette)
+        func press(_ code: Int) -> Bool {
+            manager.capture.handleKeyDown(keyCode: code, flags: [], action: .togglePalette, hotKeys: manager)
+        }
+        manager.recordingAction = .togglePalette
+        #expect(press(kVK_ANSI_K))
+        #expect(manager.binding(for: .togglePalette) == original)
+        #expect(press(kVK_Escape))
+        #expect(manager.binding(for: .togglePalette) == original)
+        manager.recordingAction = .togglePalette
+        #expect(press(kVK_ANSI_K))
+        #expect(press(kVK_Return))
+        let expected = HotKeyBinding.combo(KeyShortcut(carbonKeyCode: kVK_ANSI_K, carbonModifiers: 0))
+        #expect(manager.binding(for: .togglePalette) == expected)
+        #expect(!manager.isRecording)
+        var count = 0
+        manager.onTogglePalette = { count += 1 }
+        try #require(center.entries[HotKeyAction.togglePalette.defaultsKey]).tap()
+        #expect(count == 1)
+        manager.startListening(for: .togglePalette)
+        #expect(!press(kVK_ANSI_A))
+        manager.recordingAction = nil
+    }
+
+    @Test func physicalRecorderWaitsForReleaseOfMappingsAndNeverBindsAnAction() throws {
+        let scratch = try ScratchDefaults("physical-key")
+        let (manager, center) = Self.manager(on: scratch.defaults)
+        manager.activate()
+        let original = manager.binding(for: .togglePalette)
+        manager.recordPhysical(UUID()) { _ in false }
+        manager.capture.recordPhysical(kVK_Escape, hotKeys: manager)
+        #expect(!manager.isRecording)
+        var key: RemapKey?
+        manager.recordPhysical(UUID()) { new in
+            guard new.isDestination else { return false }
+            key = new
+            return true
+        }
+        #expect(center.isPaused)
+        manager.capture.recordPhysical(kVK_F17, hotKeys: manager)
+        #expect(key == nil)
+        manager.capture.physicalReady = true
+        manager.capture.recordPhysical(kVK_Function, hotKeys: manager)
+        #expect(manager.isRecording)
+        manager.capture.recordPhysical(kVK_RightCommand, hotKeys: manager)
+        #expect(key?.id == "rightCommand")
+        #expect(!manager.isRecording)
+        #expect(!center.isPaused)
+        #expect(manager.binding(for: .togglePalette) == original)
+    }
+
+    @Test func remapFieldsFitTheSettingsPane() throws {
+        let scratch = try ScratchDefaults("remap-fields")
+        let (manager, _) = Self.manager(on: scratch.defaults)
+        let fields = VStack(spacing: 12) {
+            KeyRemapRow(
+                source: .constant(.section), destination: .constant(RemapKey.named("f17")),
+                scope: .constant(.builtIn), note: "Apple Internal Keyboard / Trackpad"
+            ) {}
+            Divider()
+            KeyRemapRow(
+                source: .constant(RemapKey.named("leftControl")),
+                destination: .constant(RemapKey.named("leftCommand")), scope: .constant(.external), note: nil
+            ) {}
+            Divider()
+            KeyRemapRow(
+                source: .constant(nil), destination: .constant(nil), scope: .constant(.all), note: nil
+            ) {}
+        }
+        .padding()
+        .environment(manager)
+        .background(Color(nsColor: .windowBackgroundColor))
+        let host = NSHostingView(rootView: fields)
+        let width = Theme.Size.settingsWindow.width - Theme.Size.settingsSidebar - 64
+        let rect = NSRect(x: 0, y: 0, width: width, height: 180)
+        let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width <= width)
+        #expect(host.fittingSize.height <= rect.height)
+        if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: image)
+            if let png = image.representation(using: .png, properties: [:]) {
+                Attachment.record(png, named: "Remap fields.png")
+            }
+        }
     }
 
     // MARK: Building blocks

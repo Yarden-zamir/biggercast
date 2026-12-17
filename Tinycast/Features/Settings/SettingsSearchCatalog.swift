@@ -458,7 +458,7 @@ enum SettingsSearchCatalog {
     private static let keyRemapping: [SettingsSearchEntry] = [
         .init(pane: .keyRemapping, keywords: ["keyboard", "key mapping", "swap keys", "karabiner"]),
         .init(
-            .generalKeyRemapping, "Remap keys",
+            .keyRemappingKeys, "Remap keys",
             keywords: [
                 "remap", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"
             ])

@@ -952,6 +952,9 @@ See [features/window-layouts.md](features/window-layouts.md#the-editor).
 
 ### The shortcut recorder callout
 
+Use `ShortcutRecorder` for every new key or shortcut field. Choose its physical mode
+for one-key remaps. Keep fallback choices for missing keys secondary to recording.
+
 `ShortcutRecorder` is a **120pt** field showing only the binding. A single modifier binding puts a small
 L/R beside its glyph inside the same cap; double presses show only the two glyphs. The side follows
 the modifier identity macOS reports after remapping. Ordinary combos have no side label. Recording is

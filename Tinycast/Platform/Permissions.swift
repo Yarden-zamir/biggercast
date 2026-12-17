@@ -111,6 +111,14 @@ enum Permissions {
     }
 
     @MainActor
+    static func openInputMonitoringSettings() {
+        guard
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     static func openAccessibilitySettings() {
         guard
             let url = URL(

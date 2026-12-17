@@ -17,6 +17,9 @@ final class ShortcutCaptureSession {
         case live
     }
 
+    var physicalReady = false
+    private(set) var physicalError: String?
+    private(set) var pendingBare: KeyShortcut?
     private(set) var heldModifiers: NSEvent.ModifierFlags = []
     private(set) var heldGlobe = false
     private(set) var heldModifier: ModifierKey?
@@ -42,7 +45,7 @@ final class ShortcutCaptureSession {
     /// The same recognizer the global monitor uses, so recording needs no tap and no grant.
     @ObservationIgnored private var detector = ModifierKeyDetector()
 
-    func start(action: HotKeyAction, mode: Mode, hotKeys: HotKeyManager) {
+    func start(action: HotKeyAction?, mode: Mode, hotKeys: HotKeyManager) {
         stop()
         self.mode = mode
         heldModifiers = NSEvent.modifierFlags.intersection(Self.chordModifiers)
@@ -57,8 +60,14 @@ final class ShortcutCaptureSession {
             handler: { [weak self, weak hotKeys] event in
                 let keyCode = Int(event.keyCode)
                 let flags = event.modifierFlags
+                let repeated = event.isARepeat
                 let consumed = MainActor.assumeIsolated {
                     guard let self, let hotKeys else { return true }
+                    guard !repeated else { return self.mode == .field }
+                    guard let action else {
+                        self.recordPhysical(keyCode, hotKeys: hotKeys)
+                        return true
+                    }
                     return self.handleKeyDown(
                         keyCode: keyCode, flags: flags, action: action,
                         hotKeys: hotKeys)
@@ -91,6 +100,18 @@ final class ShortcutCaptureSession {
                     self.heldModifiers = self.hyperized(all).intersection(Self.chordModifiers)
                     if keyCode == kVK_Function { self.heldGlobe = all.contains(.function) }
                     guard let hotKeys else { return }
+                    guard let action else {
+                        if keyCode == kVK_CapsLock || keyCode == kVK_Function && self.heldGlobe
+                            || ModifierKey.allCases.contains(where: {
+                                $0.isHeld(in: UInt64(all.rawValue))
+                                    && $0.rawValue == RemapKey.recorded(keyCode)?.id
+                            })
+                        {
+                            self.recordPhysical(keyCode, hotKeys: hotKeys)
+                        }
+                        return
+                    }
+                    if !self.heldModifiers.isEmpty || self.heldGlobe { self.pendingBare = nil }
                     self.handleModifiers(
                         all.rawValue,
                         at: timestamp, action: action,
@@ -134,6 +155,9 @@ final class ShortcutCaptureSession {
         conflictReset = nil
         cancelModifierCommit()
         conflict = nil
+        physicalReady = false
+        physicalError = nil
+        pendingBare = nil
         heldModifiers = []
         heldGlobe = false
         heldModifier = nil
@@ -157,8 +181,21 @@ final class ShortcutCaptureSession {
         return view.bounds.contains(view.convert(event.locationInWindow, from: nil))
     }
 
+    func recordPhysical(_ code: Int, hotKeys: HotKeyManager) {
+        if code == kVK_Escape {
+            hotKeys.recordingAction = nil
+            return
+        }
+        guard physicalReady else { return }
+        if let key = RemapKey.recorded(code) {
+            if !hotKeys.finishPhysical(key) { physicalError = String(localized: "Choose another key") }
+        } else {
+            physicalError = String(localized: "Choose another key")
+        }
+    }
+
     /// False hands the key back to the window: a field takes every key, so nothing beeps or leaks.
-    private func handleKeyDown(
+    func handleKeyDown(
         keyCode: Int, flags: NSEvent.ModifierFlags,
         action: HotKeyAction, hotKeys: HotKeyManager
     ) -> Bool {
@@ -184,8 +221,20 @@ final class ShortcutCaptureSession {
             hotKeys.recordingAction = nil
             return true
         }
-        guard let shortcut = KeyShortcut(keyCode: keyCode, modifierFlags: flags) else {
+        if bareKey, keyCode == kVK_Return, let pendingBare {
+            self.pendingBare = nil
+            commit(.combo(pendingBare), action: action, hotKeys: hotKeys)
+            return true
+        }
+        pendingBare = nil
+        guard let shortcut = KeyShortcut(keyCode: keyCode, modifierFlags: flags, allowBare: mode == .field)
+        else {
             return mode == .field
+        }
+        if bareKey, !KeyShortcut.isFunctionKey(keyCode) {
+            conflict = nil
+            pendingBare = shortcut
+            return true
         }
         commit(.combo(shortcut), action: action, hotKeys: hotKeys)
         return true

@@ -30,6 +30,11 @@ final class KeyRemapManager: HealthCheckable {
         self.defaults = defaults
     }
 
+    // Settings must see the original key even when its current destination is another modifier.
+    var recordingPhysicalKey = false {
+        didSet { if recordingPhysicalKey != oldValue { apply() } }
+    }
+
     func start() {
         observeSettings()
         observeSession()
@@ -52,6 +57,7 @@ final class KeyRemapManager: HealthCheckable {
     /// Idempotent: settings, the Hyper Key and session changes all converge here.
     func apply() {
         guard !isTerminating else { return }
+        if recordingPhysicalKey { return release(.recording) }
         loadJournals()
         reserved = hyperKeySources()
         // Planned while off too, so a conflict shows before the switch writes anything.
@@ -138,12 +144,28 @@ final class KeyRemapManager: HealthCheckable {
     private func publish(_ status: KeyRemapReport.Status) {
         var report = KeyRemapReport(status: status, issues: plan.issues)
         if status == .active {
+            let active = hardware.activeMappings()
+            let keyboards = hardware.keyboards
             for (target, index) in plan.owners where plan.mappings[target] != nil {
                 guard let remapper = remappers[target] else { continue }
-                report.keyboards[index, default: []].append(contentsOf: remapper.remappedKeyboardNames ?? [])
+                guard let mapping = plan.mappings[target] else { continue }
+                for keyboard in keyboards where Self.keyboard(keyboard, isIn: target.keyboards) {
+                    guard let applied = active[keyboard.registryID] else {
+                        report.unverifiable.insert(index)
+                        continue
+                    }
+                    if applied.contains(mapping) {
+                        report.keyboards[index, default: []].append(keyboard.name)
+                    } else {
+                        report.unconfirmed.insert(index)
+                    }
+                }
                 report.takenOver[index, default: []].append(contentsOf: remapper.overriddenKeyboardNames)
             }
             report.takenOver = report.takenOver.filter { !$0.value.isEmpty }
+        }
+        if !report.unconfirmed.isEmpty || status == .unavailable {
+            report.needsInputMonitoring = !Permissions.hasInputMonitoring()
         }
         // Read only once someone uses the feature, so an unused one opens no HID client.
         report.karabinerRunning =

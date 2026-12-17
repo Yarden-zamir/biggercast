@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Foundation
 import Testing
 
@@ -5,6 +6,44 @@ import Testing
 
 @MainActor
 struct KeyRemapTests {
+    @Test func recorderUsesPhysicalPositionsAndSidedModifiers() {
+        let cases: [Int: String] = [
+            kVK_ISO_Section: "section", kVK_ANSI_Grave: "grave", kVK_CapsLock: "capsLock",
+            kVK_Command: "leftCommand", kVK_RightCommand: "rightCommand",
+            kVK_Control: "leftControl", kVK_RightControl: "rightControl",
+            kVK_Option: "leftOption", kVK_RightOption: "rightOption",
+            kVK_Shift: "leftShift", kVK_RightShift: "rightShift", kVK_Function: "globe",
+            kVK_ANSI_1: "digit1", kVK_ANSI_A: "a", kVK_F17: "f17", kVK_F20: "f20"
+        ]
+        for (code, name) in cases { #expect(RemapKey.recorded(code)?.id == name) }
+        #expect(RemapKey.recorded(-1) == nil)
+        let physical = Set((0..<128).compactMap { RemapKey.recorded($0)?.id })
+        #expect(
+            Set(RemapKey.all.map(\.id)).subtracting(physical) == [
+                "printScreen", "application", "f21", "f22", "f23", "f24"
+            ])
+    }
+
+    @Test func filterReadbackDistinguishesRejectedAndUnavailableMappings() {
+        func record(_ id: Int, _ entries: [[String: UInt64]]) -> [String: Any] {
+            [
+                "IORegistryEntryID": id,
+                "ServiceFilterDebug": [
+                    ["plugin": ["Class": "IOHIDKeyboardFilter", "UserKeyMapping": entries]]
+                ]
+            ]
+        }
+        let records = [
+            record(1, [["Src": RemapKey.capsLock.usage, "Dst": RemapKey.grave.usage]]),
+            record(2, []), record(3, [["Dst": 1]])
+        ]
+        let active = HIDEventSystem.filterMappings(from: records)
+        #expect(active[1] == [Self.mapping(.capsLock, .grave)])
+        #expect(active[1]?.contains(Self.mapping(.section, Self.f17)) == false)
+        #expect(active[2] == [])
+        #expect(active[3] == nil)
+    }
+
     private static let leftCommand = RemapKey.named("leftCommand")!
     private static let leftOption = RemapKey.named("leftOption")!
     private static let f17 = RemapKey.named("f17")!
