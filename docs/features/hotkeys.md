@@ -60,8 +60,10 @@ uses Spotlight's shortcut.
   runtime, so a macOS without it shows the ordinary conflict warning instead of Replace Spotlight.
 - **The private HID SPI lives in `Platform/HIDEventSystem.swift` alone**, resolved at runtime, so a
   macOS without it degrades the Hyper Key to `.remapUnavailable` instead of crashing.
-- **`KeyboardRemapper` only ever removes the Hyper Key's own entries**, tracked in its recovery journal,
+- **`KeyboardRemapper` only ever removes its owner's own entries**, tracked in its recovery journal,
   so another tool's mapping for another key always survives Tinycast turning the Hyper Key off.
+  [Key Remapping](key-remapping.md) reuses it with its own journal key and keyboard filter, and steps
+  off the Hyper Key's key through `HyperKeyManager.onRemapChange`.
 - **A raw Caps Lock is never read as Hyper.** Its latch carries no release, so treating one as a press
   leaves the chord on every keystroke until the next press.
 - **`HyperKeyTap`'s callback never waits on the main actor.** Every keystroke on the Mac passes through
@@ -271,7 +273,7 @@ boot session. After a write, the remapper reads back the entries for the affecte
 change keeps both its old and new mappings in the journal until the keyboard confirms the new one.
 This preserves the original even when a write reports success but leaves the old mapping in place.
 Unconfirmed cleanup retains its record for the next launch or keyboard reconnection.
-Records from another boot are ignored because HID mappings do not survive a reboot. The client stays
+Records from another boot are dropped because HID mappings do not survive a reboot. The client stays
 alive after first use so connected keyboards receive the remap or finish pending cleanup.
 
 Hyper's remapper takes the instance lock before any mapping or recovery write, including startup,

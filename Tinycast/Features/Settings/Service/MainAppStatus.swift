@@ -67,4 +67,5 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var mcpAuthentication: [UUID: MCPOAuthManager.Status] = [:]
     var updates = Updates()
     var extensions = Extensions()
+    var keyRemapping = KeyRemapReport()
 }

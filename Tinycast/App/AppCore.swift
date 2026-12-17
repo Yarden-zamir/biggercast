@@ -30,6 +30,7 @@ final class AppCore {
         DictationModelStore(idleRelease: settings.dictationIdleRelease)
     @ObservationIgnored private(set) lazy var hyperKey = HyperKeyManager(
         settings: settings, hotKeys: hotKeys)
+    @ObservationIgnored private(set) lazy var keyRemaps = KeyRemapManager(settings: settings)
     let windowMover = WindowMover()
     let spaceSwitcher = SpaceSwitcher()
     let inputSourceSwitcher = InputSourceSwitcher()
@@ -469,7 +470,11 @@ final class AppCore {
             trackHotKeyAllowance()
             // After `hotKeys.start`: Secure Input equivalents are built from the loaded bindings.
             hyperKey.onProblem = { [weak self] in self?.showMessage($0, tone: .danger) }
+            keyRemaps.hyperKeySources = { [weak self] in self?.hyperKeySources ?? [] }
+            keyRemaps.healthTicker = healthTicker
+            hyperKey.onRemapChange = { [weak self] in self?.keyRemaps.hyperKeyChanged() }
             hyperKey.start()
+            keyRemaps.start()
 
             snippetsStore.onSnapshot = { [weak self] snapshot in
                 guard let self else { return }
@@ -719,7 +724,8 @@ final class AppCore {
         cloudSyncCoordinator.flush()
         clipboardTextIndexer?.stop()
         emojiIndex.stop()
-        // Caps Lock first: its remap is the one teardown that outlives the process.
+        // HID remaps are the teardown that outlives the process; key remaps go before Hyper's.
+        keyRemaps.prepareForTermination()
         hyperKey.prepareForTermination()
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
@@ -1025,6 +1031,11 @@ final class AppCore {
         defer { chatsRunTheirOwnTools = runsOwnTools }
         guard let previous = chatsRunTheirOwnTools, previous != runsOwnTools else { return }
         mcpCoordinator.applyEnabled()
+    }
+
+    /// Hyper's chosen key, and the key its mapping still holds while a change is under way.
+    private var hyperKeySources: Set<UInt64> {
+        Set([settings.hyperKey.remapKey?.usage, hyperKey.remappedSource].compactMap { $0 })
     }
 
     /// Without a Hyper key the chord means nothing, so a literal ⌃⌥⌘ combo is left as recorded.

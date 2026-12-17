@@ -17,6 +17,8 @@ final class HyperKeyManager: HealthCheckable {
     private(set) var status: Status = .off
 
     @ObservationIgnored var onProblem: ((String) -> Void)?
+    /// Runs before Hyper writes a mapping and after it hands one back, so key remaps can step aside.
+    @ObservationIgnored var onRemapChange: (() -> Void)?
     @ObservationIgnored weak var healthTicker: HealthTicker?
 
     @ObservationIgnored private let settings: AppSettings
@@ -70,6 +72,9 @@ final class HyperKeyManager: HealthCheckable {
         stop(.off)
     }
 
+    /// The key Hyper's own mapping still holds, which can outlast a settings change until `apply()`.
+    var remappedSource: UInt64? { remapper.mapping?.source }
+
     func diagnostics() -> HyperKeyDiagnostics {
         let key = settings.hyperKey
         let keyboards = remapper.keyboards
@@ -113,6 +118,7 @@ final class HyperKeyManager: HealthCheckable {
     /// Idempotent: every input funnels here, and it converges on what the settings ask for.
     private func apply() {
         guard !isTerminating else { return }
+        onRemapChange?()
         let key = settings.hyperKey
         guard let route = key.route(secureInputCompatible: isSecureInputCompatible) else {
             return stop(.off)
@@ -126,6 +132,7 @@ final class HyperKeyManager: HealthCheckable {
         if key == .capsLock, remapper.mapping == nil { tap.unlatchCapsLock() }
         // A modifier needs no remap, so cleanup still pending on some keyboard cannot block it.
         let update = remapper.apply(route.remap)
+        onRemapChange?()
         guard update != .failed || route.remap == nil else { return retryLater(.remapUnavailable) }
         if update == .unconfirmed {
             healthTicker?.subscribe(self)
@@ -156,6 +163,7 @@ final class HyperKeyManager: HealthCheckable {
         if retrying { healthTicker?.subscribe(self) } else { healthTicker?.unsubscribe(self) }
         if self.status != status { self.status = status }
         syncSecureInputHotKeys()
+        onRemapChange?()
     }
 
     private func setRoute(_ route: HyperKeyRoute?) {

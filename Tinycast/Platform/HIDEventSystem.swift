@@ -10,6 +10,7 @@ final class HIDEventSystem {
         let name: String
         let vendorID: Int
         let productID: Int
+        let isBuiltIn: Bool
     }
 
     var onKeyboardConnected: ((Keyboard) -> Void)?
@@ -88,7 +89,8 @@ final class HIDEventSystem {
             registryID: registryID.uint64Value,
             name: property(Property.product, of: object) as? String ?? String(localized: "Keyboard"),
             vendorID: (property(Property.vendorID, of: object) as? NSNumber)?.intValue ?? 0,
-            productID: (property(Property.productID, of: object) as? NSNumber)?.intValue ?? 0)
+            productID: (property(Property.productID, of: object) as? NSNumber)?.intValue ?? 0,
+            isBuiltIn: (property(Property.builtIn, of: object) as? NSNumber)?.boolValue ?? false)
     }
 
     private func property(_ key: String, of service: AnyObject) -> Any? {
@@ -103,6 +105,7 @@ final class HIDEventSystem {
         static let product = "Product"
         static let vendorID = "VendorID"
         static let productID = "ProductID"
+        static let builtIn = "Built-In"
         static let userKeyMapping = "UserKeyMapping"
     }
 }

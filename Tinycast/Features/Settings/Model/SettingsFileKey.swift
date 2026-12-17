@@ -24,6 +24,7 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case hyperKeyIncludesShift = "hyperKey.includesShift"
     case hyperKeyQuickPress = "hyperKey.quickPress"
     case hyperKeySecureInputCompatibility = "hyperKey.secureInputCompatibility"
+    case keyRemaps = "hyperKey.keyRemaps"
     case calcNumberStyle = "calculator.numberStyle"
     case launcherShowsSuggestions = "search.showsSuggestions"
     case rootSearchSensitivity = "search.sensitivity"

@@ -48,19 +48,26 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
     var onKeyboardConnected: (() -> Void)?
 
     private let defaults: UserDefaults
+    private let recoveryKey: String
+    private let includes: (System.Keyboard) -> Bool
     private let instanceLock: RemapInstanceLock?
     private let bootSessionID: String?
     private var savedMappings: [String: SavedMapping] = [:]
     private let systemFactory: () -> System?
     private lazy var system: System? = makeSystem()
 
-    private static var recoveryKey: String { "hyperKeyKeyboardMappings" }
+    static var hyperKeyRecoveryKey: String { "hyperKeyKeyboardMappings" }
 
+    /// `includes` limits where a mapping goes; cleanup still reaches every journaled keyboard.
     init(
-        defaults: UserDefaults, instanceLock: RemapInstanceLock? = nil,
+        defaults: UserDefaults, recoveryKey: String = hyperKeyRecoveryKey,
+        instanceLock: RemapInstanceLock? = nil,
+        includes: @escaping (System.Keyboard) -> Bool = { _ in true },
         makeSystem: @escaping () -> System?
     ) {
         self.defaults = defaults
+        self.recoveryKey = recoveryKey
+        self.includes = includes
         self.instanceLock = instanceLock
         systemFactory = makeSystem
         bootSessionID = Self.currentBootSessionID()
@@ -68,10 +75,14 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
     }
 
     private func reloadRecovery() {
-        let recovery = defaults.data(forKey: Self.recoveryKey).flatMap {
+        let recovery = defaults.data(forKey: recoveryKey).flatMap {
             try? JSONDecoder().decode(Recovery.self, from: $0)
         }
         savedMappings = recovery?.bootSessionID == bootSessionID ? recovery?.keyboards ?? [:] : [:]
+        // HID mappings never survive a reboot, so another boot's journal restores nothing.
+        if recovery != nil, bootSessionID != nil, savedMappings.isEmpty {
+            defaults.removeObject(forKey: recoveryKey)
+        }
     }
 
     var keyboards: [System.Keyboard] { system?.keyboards ?? [] }
@@ -80,12 +91,14 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
         guard let mapping, let system else { return nil }
         let keyboards = system.keyboards
         guard !keyboards.isEmpty else { return nil }
-        return keyboards.filter { system.keyMappings(of: $0).contains(mapping) }.map(\.name)
+        return keyboards.filter { includes($0) && system.keyMappings(of: $0).contains(mapping) }
+            .map(\.name)
     }
 
     var overriddenKeyboardNames: [String] {
         guard let mapping, let system else { return [] }
         return system.keyboards.filter { keyboard in
+            guard includes(keyboard) else { return false }
             let existing = system.keyMappings(of: keyboard)
             guard mapping.conflicts(with: existing) else { return false }
             return savedMappings[String(keyboard.registryID)]?.ownedMapping(in: existing) == nil
@@ -131,11 +144,14 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
 
     @discardableResult
     private func reconcileAll(retryingUnconfirmed: Bool = false) -> Update {
-        guard mapping != nil || defaults.object(forKey: Self.recoveryKey) != nil else { return .unchanged }
+        guard mapping != nil || defaults.object(forKey: recoveryKey) != nil else { return .unchanged }
         return withOwnership(unavailable: .failed) {
             guard mapping != nil || !savedMappings.isEmpty else { return .unchanged }
             guard bootSessionID != nil, let system else { return .failed }
-            let keyboards = system.keyboards
+            // A keyboard outside `includes` counts only while it still holds an owned mapping.
+            let keyboards = system.keyboards.filter {
+                includes($0) || savedMappings[String($0.registryID)] != nil
+            }
             sawKarabinerConflict = false
             var unchanged = false
             var unconfirmed = false
@@ -174,7 +190,7 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
         let existing = system.keyMappings(of: keyboard)
         let saved = savedMappings[id]
         let owned = saved?.ownedMapping(in: existing)
-        guard let mapping else {
+        guard let mapping = includes(keyboard) ? mapping : nil else {
             guard let saved else { return .unchanged }
             guard let owned else {
                 save(nil, for: id)
@@ -231,12 +247,12 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
     private func save(_ mapping: SavedMapping?, for id: String) {
         savedMappings[id] = mapping
         if savedMappings.isEmpty {
-            defaults.removeObject(forKey: Self.recoveryKey)
+            defaults.removeObject(forKey: recoveryKey)
         } else if let bootSessionID,
             let data = try? JSONEncoder().encode(
                 Recovery(bootSessionID: bootSessionID, keyboards: savedMappings))
         {
-            defaults.set(data, forKey: Self.recoveryKey)
+            defaults.set(data, forKey: recoveryKey)
         }
     }
 

@@ -115,6 +115,8 @@ struct GeneralSettingsView: View {
 
             HyperKeySettingsSection()
 
+            KeyRemapSettingsSection()
+
             Section {
                 Picker(selection: $settings.calcNumberStyle) {
                     ForEach(CalcNumberStyle.allCases) { style in

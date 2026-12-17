@@ -55,6 +55,7 @@ enum SettingsFileSchema {
         case .hyperKeyQuickPress: return bind(settings, \.hyperKeyQuickPress)
         case .hyperKeySecureInputCompatibility:
             return bind(settings, \.hyperKeySecureInputCompatibility)
+        case .keyRemaps: return bind(settings, \.keyRemaps)
         case .calcNumberStyle: return bind(settings, \.calcNumberStyle)
         case .launcherShowsSuggestions: return bind(settings, \.launcherShowsSuggestions)
         case .rootSearchSensitivity: return bind(settings, \.rootSearchSensitivity)

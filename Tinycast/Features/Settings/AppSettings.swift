@@ -195,6 +195,15 @@ final class AppSettings {
         }
     }
 
+    /// Rewrites keys below every app, so no import or settings.json may switch it on.
+    var keyRemappingEnabled: Bool {
+        didSet { defaults.set(keyRemappingEnabled, forKey: Key.keyRemappingEnabled.rawValue) }
+    }
+
+    var keyRemaps: [KeyRemap] {
+        didSet { defaults.set(keyRemaps.map(\.fields), forKey: Key.keyRemaps.rawValue) }
+    }
+
     var emojiEnabled: Bool {
         didSet { defaults.set(emojiEnabled, forKey: Key.emojiEnabled.rawValue) }
     }
@@ -753,6 +762,8 @@ final class AppSettings {
         case .hyperKeyIncludesShift: adopt(\.hyperKeyIncludesShift, from: stored)
         case .hyperKeyQuickPress: adopt(\.hyperKeyQuickPress, from: stored)
         case .hyperKeySecureInputCompatibility: adopt(\.hyperKeySecureInputCompatibility, from: stored)
+        case .keyRemappingEnabled: adopt(\.keyRemappingEnabled, from: stored)
+        case .keyRemaps: adopt(\.keyRemaps, from: stored)
         case .emojiEnabled: adopt(\.emojiEnabled, from: stored)
         case .emojiSkinTone: adopt(\.emojiSkinTone, from: stored)
         case .emojiGridColumns: adopt(\.emojiGridColumns, from: stored)
@@ -919,6 +930,10 @@ final class AppSettings {
             ?? .none
         hyperKeySecureInputCompatibility = defaults.bool(
             forKey: Key.hyperKeySecureInputCompatibility.rawValue)
+        keyRemappingEnabled = defaults.bool(forKey: Key.keyRemappingEnabled.rawValue)
+        keyRemaps =
+            (defaults.array(forKey: Key.keyRemaps.rawValue) as? [[String: String]])?
+            .compactMap(KeyRemap.init(fields:)) ?? []
         emojiEnabled =
             defaults.object(forKey: Key.emojiEnabled.rawValue) == nil
             || defaults.bool(forKey: Key.emojiEnabled.rawValue)
