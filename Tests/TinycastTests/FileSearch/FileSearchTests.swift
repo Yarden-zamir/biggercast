@@ -376,9 +376,10 @@ struct FileSearchTests {
         #expect(FileSearchResult(favoriteKey: key, homeDirectory: home) == nil)
     }
 
+    // Fork: installed editors can register .jsx, so use a private extension for the unknown type.
     @Test(
         arguments: [
-            ("swift", .quickLook), ("pdf", .pdf), ("mov", .media), ("jsx", nil), ("ts", nil)
+            ("swift", .quickLook), ("pdf", .pdf), ("mov", .media), ("tinycastfixture", nil), ("ts", nil)
         ] as [(String, FileSearchPreviewKind?)])
     func unambiguousExtensionsDeterminePreviewKind(
         _ pathExtension: String, _ expected: FileSearchPreviewKind?
@@ -390,7 +391,7 @@ struct FileSearchTests {
         arguments: [
             ("ts", Data("export const x = () => <div>é</div>\n".utf8), true, .text),
             ("ts", Data([0x47, 0x40, 0x00, 0x10]), false, .media),
-            ("jsx", Data([0xFF, 0x00]), true, .quickLook)
+            ("tinycastfixture", Data([0xFF, 0x00]), true, .quickLook)
         ] as [(String, Data, Bool, FileSearchPreviewKind)])
     func previewInspectionDistinguishesTextFromMediaAndOtherBinaryFiles(
         _ pathExtension: String, _ head: Data, _ whole: Bool, _ expected: FileSearchPreviewKind

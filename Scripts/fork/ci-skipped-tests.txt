@@ -1,4 +1,7 @@
-# Upstream suites Fork CI skips on GitHub's hosted runner, each with its reason.
-# Format: <suite or suite/test>  # reason. Run them locally before changing what they cover.
-ClipboardTextTests  # Vision text recognition returns nothing on the hosted runner.
-FormInputTests  # Measures rendered glyph ink, which the runner's headless session does not draw.
+# Only live Vision OCR returns no text on the hosted runner. Run these locally.
+# Use the exact suite/test identifier from xcresulttool, including parentheses.
+ClipboardTextTests/imageTextIsRecognized()
+ClipboardTextTests/pdfKeepsEmbeddedTextAndRecognizesScannedPages()
+ClipboardTextTests/smallTextSurvivesTallScreenshotDownsampling()
+ClipboardTextTests/aLineWhereTwoStripsOverlapIsReadOnce()
+ClipboardTextTests/aLineWiderThanTheStripLimitStaysWhole()

@@ -10,29 +10,20 @@ extension PaletteSelectionTests {
 
         var geometry: EmojiGridGeometry { EmojiGridGeometry(counts: counts, columns: columns) }
         var index: PaletteRowIndex { PaletteRowIndex(sectionCounts: counts) }
-        var lastRow: Int { counts.reduce(0) { $0 + rows(in: $1) } - 1 }
-
-        func cell(_ flat: Int) -> (row: Int, column: Int) {
-            var row = 0
+        // Fork: lay out the visual rows independently of the production navigation arithmetic.
+        var rows: [Range<Int>] {
             var start = 0
+            var rows: [Range<Int>] = []
             for count in counts {
-                if flat < start + count { return (row + (flat - start) / columns, (flat - start) % columns) }
-                row += rows(in: count)
-                start += count
+                let end = start + count
+                while start < end {
+                    let next = min(start + columns, end)
+                    rows.append(start..<next)
+                    start = next
+                }
             }
-            return (row, 0)
+            return rows
         }
-
-        func length(ofRow row: Int) -> Int {
-            var first = 0
-            for count in counts {
-                if row < first + rows(in: count) { return min(count - (row - first) * columns, columns) }
-                first += rows(in: count)
-            }
-            return 0
-        }
-
-        private func rows(in count: Int) -> Int { (count + columns - 1) / columns }
     }
 
     /// `EmojiGrid.sections` skips an empty category, so no shape here carries an empty section.
@@ -57,51 +48,25 @@ extension PaletteSelectionTests {
     }
 
     @Test(arguments: grids)
-    func aGridIndexesEveryCell(_ grid: Grid) {
-        #expect(grid.index.count == grid.counts.reduce(0, +))
-    }
-
-    @Test(arguments: grids)
-    func aVerticalMoveStaysOnARow(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            #expect(grid.index.row(at: grid.geometry.down(from: flat)) != nil, "down from \(flat)")
-            #expect(grid.index.row(at: grid.geometry.up(from: flat)) != nil, "up from \(flat)")
-        }
-    }
-
-    @Test(arguments: grids)
-    func aVerticalMoveNeverReversesTheFlatOrder(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            #expect(grid.geometry.down(from: flat) >= flat, "down from \(flat)")
-            #expect(grid.geometry.up(from: flat) <= flat, "up from \(flat)")
-        }
-    }
-
-    /// The column is kept, except onto a shorter row, which clamps to its last cell.
-    @Test(arguments: grids)
-    func aVerticalMoveKeepsItsColumn(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            let here = grid.cell(flat)
-            let down = grid.geometry.down(from: flat)
-            let up = grid.geometry.up(from: flat)
-            let lastBelow = grid.length(ofRow: here.row + 1) - 1
-            let lastAbove = grid.length(ofRow: here.row - 1) - 1
-            #expect(
-                down == flat || grid.cell(down).column == min(here.column, lastBelow), "down from \(flat)")
-            #expect(up == flat || grid.cell(up).column == min(here.column, lastAbove), "up from \(flat)")
-        }
-    }
-
-    @Test(arguments: grids)
-    func aVerticalMoveStepsExactlyOneVisualRowOrStopsAtTheEnd(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            let here = grid.cell(flat)
-            let down = grid.geometry.down(from: flat)
-            let up = grid.geometry.up(from: flat)
-            #expect(
-                down == flat ? here.row == grid.lastRow : grid.cell(down).row == here.row + 1,
-                "down from \(flat)")
-            #expect(up == flat ? here.row == 0 : grid.cell(up).row == here.row - 1, "up from \(flat)")
+    func verticalMovesReachTheSameColumnOrTheLastCellOfAShorterRow(_ grid: Grid) {
+        let geometry = grid.geometry
+        let index = grid.index
+        let rows = grid.rows
+        #expect(index.count == grid.counts.reduce(0, +))
+        for (row, cells) in rows.enumerated() {
+            for (column, flat) in cells.enumerated() {
+                func destination(_ adjacent: Int) -> Int {
+                    guard rows.indices.contains(adjacent) else { return flat }
+                    let target = rows[adjacent]
+                    return min(target.lowerBound + column, target.upperBound - 1)
+                }
+                let down = geometry.down(from: flat)
+                let up = geometry.up(from: flat)
+                #expect(down == destination(row + 1), "down from \(flat)")
+                #expect(up == destination(row - 1), "up from \(flat)")
+                #expect(index.row(at: down) != nil, "down from \(flat)")
+                #expect(index.row(at: up) != nil, "up from \(flat)")
+            }
         }
     }
 

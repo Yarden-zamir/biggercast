@@ -72,17 +72,9 @@ private extension EditorFixture {
     }
 
     func click(_ point: CGPoint) throws {
-        let location = text.convert(point, to: nil)
-        let timestamp = ProcessInfo.processInfo.systemUptime
-        let down = try #require(
-            NSEvent.mouseEvent(
-                with: .leftMouseDown, location: location, modifierFlags: [], timestamp: timestamp,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        let up = try #require(
-            NSEvent.mouseEvent(
-                with: .leftMouseUp, location: location, modifierFlags: [], timestamp: timestamp,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
-        window.postEvent(up, atStart: true)
-        text.mouseDown(with: down)
+        // Fork: keep TextKit hit testing and the installed delegate, without AppKit's drag loop.
+        let hit = text.characterIndexForInsertion(at: point)
+        try #require(hit != NSNotFound)
+        caret(at: hit)
     }
 }

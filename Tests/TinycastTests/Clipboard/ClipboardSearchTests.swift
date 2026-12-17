@@ -10,9 +10,9 @@ struct ClipboardSearchTests {
         "COMMON", "café", "日本語", "say \"yes\"", "  common  ", "pdf"
     ]
 
-    @Test(.timeLimit(.minutes(2)), arguments: queries, ClipboardFilter.allCases)
+    @Test(.timeLimit(.minutes(2)), arguments: queries)
     func searchKeepsOrdinaryAndRecognizedRowsInOrderAcrossHistoryChanges(
-        _ query: String, _ filter: ClipboardFilter
+        _ query: String
     ) async throws {
         let history = try SearchHistory()
         let store = history.store
@@ -20,28 +20,34 @@ struct ClipboardSearchTests {
 
         for stage in SearchHistory.Stage.allCases {
             try history.advance(to: stage)
-            let expected = history.results(for: term, filter: filter)
-            _ = store.search("", filter: .all)
-            let immediate = store.search(query, filter: filter)
-            #expect(immediate.map(ResultRow.init) == expected.immediate, "\(stage)")
+            // Fork: filters read the same history. Reset the active search before each request.
+            let candidates = history.candidates(for: term)
+            for filter in ClipboardFilter.allCases {
+                let expected = history.results(for: term, filter: filter, candidates: candidates)
+                _ = store.search("", filter: .all)
+                let immediate = store.search(query, filter: filter)
+                #expect(immediate.map(ResultRow.init) == expected.immediate, "\(stage) \(filter)")
 
-            if expected.recognized != nil {
-                let task = try #require(store.textSearchTask, "\(stage)")
-                await confirmation("OCR published \(stage)") { published in
-                    store.onSearchResultsChanged = { _, _, _ in published() }
-                    await task.value
-                    store.onSearchResultsChanged = nil
-                }
+                if expected.recognized != nil {
+                    let task = try #require(store.textSearchTask, "\(stage) \(filter)")
+                    await confirmation("OCR published \(stage) \(filter)") { published in
+                        store.onSearchResultsChanged = { _, _, _ in published() }
+                        await task.value
+                        store.onSearchResultsChanged = nil
+                    }
 
-                if !history.metadata.isEmpty, term == "common", filter == .image {
-                    #expect(!store.search(query, filter: filter).isEmpty, "\(stage)")
+                    if !history.metadata.isEmpty, term == "common", filter == .image {
+                        #expect(!store.search(query, filter: filter).isEmpty, "\(stage) \(filter)")
+                    }
                 }
+                let settled = expected.recognized ?? expected.immediate
+                let actual = store.search(query, filter: filter)
+                #expect(actual.map(ResultRow.init) == settled, "\(stage) \(filter)")
+                #expect(
+                    store.search(query, filter: filter).map(ResultRow.init) == settled,
+                    "\(stage) \(filter) memo")
+                #expect(Set(actual.map(\.id)).count == actual.count, "\(stage) \(filter)")
             }
-            let settled = expected.recognized ?? expected.immediate
-            let actual = store.search(query, filter: filter)
-            #expect(actual.map(ResultRow.init) == settled, "\(stage)")
-            #expect(store.search(query, filter: filter).map(ResultRow.init) == settled, "\(stage) memo")
-            #expect(Set(actual.map(\.id)).count == actual.count, "\(stage)")
         }
     }
 
@@ -92,11 +98,12 @@ struct ClipboardSearchTests {
         }
     }
 
-    @Test(arguments: queries)
-    func closedHistoryReturnsNoResults(_ query: String) throws {
+    @Test func closedHistoryReturnsNoResults() throws {
         let history = try SearchHistory(through: .cleared)
         history.store.close()
-        #expect(history.store.search(query, filter: .all).isEmpty)
+        for query in Self.queries {
+            #expect(history.store.search(query, filter: .all).isEmpty, "Closed search for ‘\(query)’")
+        }
     }
 
     private struct ResultRow: Equatable {
@@ -198,8 +205,15 @@ struct ClipboardSearchTests {
             }
         }
 
+        func candidates(for term: String) -> [ClipboardItem] {
+            guard term.count >= 3 else { return store.items }
+            var stored: [ClipboardItem] = []
+            ClipboardStore.forEachStoredItem(inDatabaseAt: store.dbURL) { stored.append($0) }
+            return Array(stored.reversed())
+        }
+
         func results(
-            for term: String, filter: ClipboardFilter
+            for term: String, filter: ClipboardFilter, candidates: [ClipboardItem]
         ) -> (
             immediate: [ResultRow], recognized: [ResultRow]?
         ) {
@@ -210,12 +224,6 @@ struct ClipboardSearchTests {
                 return (filter.apply(to: pins + store.items.filter { !$0.isPinned }).map(ResultRow.init), nil)
             }
 
-            var candidates = store.items
-            if term.count >= 3 {
-                var stored: [ClipboardItem] = []
-                ClipboardStore.forEachStoredItem(inDatabaseAt: store.dbURL) { stored.append($0) }
-                candidates = Array(stored.reversed())
-            }
             let ordinary = candidates.filter { $0.matches(term) }
                 .prefix(term.count < 3 ? Int.max : 200).filter { !$0.isPinned }
             let matchingPins = pins.filter { $0.matches(term) }

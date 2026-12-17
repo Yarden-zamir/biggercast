@@ -51,11 +51,19 @@ the pull request "chore(sync): merge abue-ammar/tinycast main". Use `--no-push` 
 ## Fork CI
 
 `.github/workflows/fork-ci.yml` runs on each pull request to `main`, each push to `main` and on
-demand. It runs `Scripts/lint.sh` and the full test suite on GitHub's `xcode-27` runner, runs
-`Scripts/fork/test-install.sh`, and checks that no upstream workflow is active.
-Builds are ad-hoc signed and use no secrets. Both runners are free for a public repository. The upstream
-suites that cannot pass on a hosted runner are listed with their reasons in
-`Scripts/fork/ci-skipped-tests.txt`; run them locally when a change touches what they cover.
+demand. The `Lint and test` job runs `Scripts/lint.sh` and the suite on GitHub's `xcode-27` runner.
+Separate jobs run `Scripts/fork/test-install.sh` and check that no upstream workflow is active.
+Builds use ad-hoc signing and need no secrets.
+
+[Focus locally](testing.md#the-test-suite) during iteration. CI exercises the full default suite
+except for the five live Vision OCR tests in [the exclusion list](../Scripts/fork/ci-skipped-tests.txt).
+The hosted runner returns no recognized text. Run `-only-testing:TinycastTests/ClipboardTextTests`
+locally for extraction changes. CI still checks file errors, cancellation, scheduling, search and
+recovery. Form rendering runs in CI with the other AppKit tests.
+
+If GitHub reports that a runner never acquired the job, no test ran. Check runner availability
+before investigating the suite. Once the job starts, compare the Test step duration with Xcode's
+`Testing started completed` elapsed time. The step also includes building the test host and bundle.
 
 ## Fork Release
 
