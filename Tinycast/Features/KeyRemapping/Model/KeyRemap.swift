@@ -108,7 +108,9 @@ struct KeyRemapPlan: Equatable, Sendable {
         }
         // All-keyboards remaps first, so a built-in or external one overwrites them.
         let ordered = remaps.indices.filter { issues[$0] == nil }
-            .sorted { (remaps[$0].keyboards == .all ? 0 : 1, $0) < (remaps[$1].keyboards == .all ? 0 : 1, $1) }
+            .sorted {
+                (remaps[$0].keyboards == .all ? 0 : 1, $0) < (remaps[$1].keyboards == .all ? 0 : 1, $1)
+            }
         for index in ordered {
             let remap = remaps[index]
             for keyboards in remap.keyboards.classes {

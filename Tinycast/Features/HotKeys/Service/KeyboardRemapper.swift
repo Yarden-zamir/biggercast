@@ -80,7 +80,9 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
         }
         savedMappings = recovery?.bootSessionID == bootSessionID ? recovery?.keyboards ?? [:] : [:]
         // HID mappings never survive a reboot, so another boot's journal restores nothing.
-        if recovery != nil, bootSessionID != nil, savedMappings.isEmpty { defaults.removeObject(forKey: recoveryKey) }
+        if recovery != nil, bootSessionID != nil, savedMappings.isEmpty {
+            defaults.removeObject(forKey: recoveryKey)
+        }
     }
 
     var keyboards: [System.Keyboard] { system?.keyboards ?? [] }

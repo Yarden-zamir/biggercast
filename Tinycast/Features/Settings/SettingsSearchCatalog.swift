@@ -179,7 +179,9 @@ enum SettingsSearchCatalog {
             keywords: ["password", "secure input", "right control"]),
         .init(
             .generalKeyRemapping, "Remap keys",
-            keywords: ["remap", "karabiner", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"]),
+            keywords: [
+                "remap", "karabiner", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"
+            ]),
         .init(
             .generalCalculator, "Number format",
             keywords: ["decimal", "comma", "separator", "locale", "region", "thousands"]),

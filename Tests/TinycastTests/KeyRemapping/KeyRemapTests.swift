@@ -19,13 +19,14 @@ struct KeyRemapTests {
 
     // MARK: Catalog
 
-    @Test(arguments: [
-        ("capsLock", 0x7_0000_0039), ("grave", 0x7_0000_0035), ("section", 0x7_0000_0064),
-        ("f17", 0x7_0000_006C), ("f18", 0x7_0000_006D), ("f19", 0x7_0000_006E), ("f20", 0x7_0000_006F),
-        ("leftControl", 0x7_0000_00E0), ("leftOption", 0x7_0000_00E2), ("leftCommand", 0x7_0000_00E3),
-        ("rightControl", 0x7_0000_00E4), ("rightOption", 0x7_0000_00E6), ("rightCommand", 0x7_0000_00E7),
-        ("printScreen", 0x7_0000_0046), ("globe", 0xFF_0000_0003)
-    ] as [(String, UInt64)])
+    @Test(
+        arguments: [
+            ("capsLock", 0x7_0000_0039), ("grave", 0x7_0000_0035), ("section", 0x7_0000_0064),
+            ("f17", 0x7_0000_006C), ("f18", 0x7_0000_006D), ("f19", 0x7_0000_006E), ("f20", 0x7_0000_006F),
+            ("leftControl", 0x7_0000_00E0), ("leftOption", 0x7_0000_00E2), ("leftCommand", 0x7_0000_00E3),
+            ("rightControl", 0x7_0000_00E4), ("rightOption", 0x7_0000_00E6), ("rightCommand", 0x7_0000_00E7),
+            ("printScreen", 0x7_0000_0046), ("globe", 0xFF_0000_0003)
+        ] as [(String, UInt64)])
     func theRequestedKeysCarryTheirHIDUsages(_ id: String, _ usage: UInt64) {
         #expect(RemapKey.named(id)?.usage == usage)
         #expect(RemapKey.withUsage(usage)?.id == id)
@@ -49,7 +50,9 @@ struct KeyRemapTests {
 
     @Test func anUnchangedRemapStaysUnchangedWhenItsSourceChanges() {
         let unchanged = KeyRemap(source: .capsLock, destination: .capsLock, keyboards: .external)
-        #expect(unchanged.withSource(Self.f17) == KeyRemap(source: Self.f17, destination: Self.f17, keyboards: .external))
+        #expect(
+            unchanged.withSource(Self.f17)
+                == KeyRemap(source: Self.f17, destination: Self.f17, keyboards: .external))
         let remap = KeyRemap(source: .capsLock, destination: .grave)
         #expect(remap.withSource(Self.f17).destination == .grave)
     }
@@ -93,8 +96,11 @@ struct KeyRemapTests {
                 KeyRemap(source: Self.leftCommand, destination: Self.leftOption, keyboards: .external),
                 KeyRemap(source: Self.leftCommand, destination: .grave)
             ], reserved: [])
-        #expect(plan.mappings[Self.target(.external, Self.leftCommand)] == Self.mapping(Self.leftCommand, Self.leftOption))
-        #expect(plan.mappings[Self.target(.builtIn, Self.leftCommand)] == Self.mapping(Self.leftCommand, .grave))
+        #expect(
+            plan.mappings[Self.target(.external, Self.leftCommand)]
+                == Self.mapping(Self.leftCommand, Self.leftOption))
+        #expect(
+            plan.mappings[Self.target(.builtIn, Self.leftCommand)] == Self.mapping(Self.leftCommand, .grave))
         #expect(plan.owners[Self.target(.external, Self.leftCommand)] == 0)
         #expect(plan.issues.isEmpty)
     }
@@ -111,7 +117,10 @@ struct KeyRemapTests {
 
     @Test func aRepeatedKeyOnTheSameKeyboardsIsReportedAndSkipped() {
         let plan = KeyRemapPlan(
-            [KeyRemap(source: .capsLock, destination: .grave), KeyRemap(source: .capsLock, destination: Self.f17)],
+            [
+                KeyRemap(source: .capsLock, destination: .grave),
+                KeyRemap(source: .capsLock, destination: Self.f17)
+            ],
             reserved: [])
         #expect(plan.issues == [1: .duplicate])
         #expect(plan.mappings[Self.target(.builtIn, .capsLock)] == Self.mapping(.capsLock, .grave))
@@ -119,7 +128,10 @@ struct KeyRemapTests {
 
     @Test func theHyperKeysOwnKeyIsNeverMapped() {
         let plan = KeyRemapPlan(
-            [KeyRemap(source: .capsLock, destination: .grave), KeyRemap(source: .section, destination: Self.f17)],
+            [
+                KeyRemap(source: .capsLock, destination: .grave),
+                KeyRemap(source: .section, destination: Self.f17)
+            ],
             reserved: [RemapKey.capsLock.usage])
         #expect(plan.issues == [0: .reservedByHyperKey])
         #expect(plan.mappings.keys.allSatisfy { $0.source == RemapKey.section.usage })
@@ -142,7 +154,9 @@ struct KeyRemapTests {
         #expect(builtIn.apply(nil) == .changed)
         #expect(hardware.mappings[1] == [HIDKeyMapping.capsLockToF18])
         #expect(scratch.defaults.object(forKey: "key-remap-test") == nil)
-        #expect(scratch.defaults.data(forKey: KeyboardRemapper<FakeKeyboardHardware.Client>.hyperKeyRecoveryKey) != nil)
+        #expect(
+            scratch.defaults.data(forKey: KeyboardRemapper<FakeKeyboardHardware.Client>.hyperKeyRecoveryKey)
+                != nil)
     }
 
     @Test func aFailureOnTheIncludedKeyboardIsNotHiddenByAnExcludedOne() throws {

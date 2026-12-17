@@ -51,7 +51,8 @@ struct KeyRemapSettingsSection: View {
         } set: { newValue in
             guard settings.keyRemaps.indices.contains(index) else { return }
             let old = settings.keyRemaps[index]
-            settings.keyRemaps[index] = newValue.source == old.source ? newValue : old.withSource(newValue.source)
+            settings.keyRemaps[index] =
+                newValue.source == old.source ? newValue : old.withSource(newValue.source)
         }
     }
 

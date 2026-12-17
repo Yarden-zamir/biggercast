@@ -148,7 +148,9 @@ final class KeyRemapManager: HealthCheckable {
         // Read only once someone uses the feature, so an unused one opens no HID client.
         report.karabinerRunning =
             !settings.keyRemaps.isEmpty
-            && hardware.keyboards.contains { HyperKeyConflictPolicy.isKarabinerVirtualKeyboard(named: $0.name) }
+            && hardware.keyboards.contains {
+                HyperKeyConflictPolicy.isKarabinerVirtualKeyboard(named: $0.name)
+            }
         if self.report != report { self.report = report }
     }
 
