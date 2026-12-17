@@ -1,0 +1,111 @@
+# Fork operations
+
+[Yarden-zamir/tinycast](https://github.com/Yarden-zamir/tinycast) is a fork of
+[abue-ammar/tinycast](https://github.com/abue-ammar/tinycast), under the same AGPL-3.0 licence
+and with upstream's copyright and notices kept. This page is the fork's own procedure. The rest of
+`docs/` is upstream's and applies unchanged.
+
+## Remotes and history
+
+- `origin` is the fork and `upstream` is abue-ammar/tinycast. The fork sends nothing upstream: no
+  pull requests and no issues.
+- Fork `main` only moves forward, through reviewed pull requests. Nothing rebases or force-pushes it.
+- `git diff upstream/main...origin/main` shows every fork change.
+- Fork code lives in fork files where it can: `Scripts/fork/`, `.github/workflows/fork-*.yml`,
+  `Tests/TinycastTests/Fork/` and this page. A hook in an upstream file stays as small as possible
+  and carries a `Fork:` comment.
+
+## Sync upstream
+
+```sh
+Scripts/fork/sync-upstream.sh
+```
+
+It fetches both remotes and stops if fork `main` already holds upstream `main`. Otherwise it merges
+upstream `main` into `fork-sync/<date>-<commit>` from `origin/main`, pushes the branch and opens
+the pull request "chore(sync): merge abue-ammar/tinycast main". Use `--no-push` to only merge locally.
+
+- On a conflict it stops on the branch and lists the files. Resolve them, commit the merge and run it
+  again on that branch; it pushes and opens the pull request.
+- A workflow file upstream adds is removed on the sync branch in its own commit, so it never runs here.
+  When upstream later changes that file, the sync shows a modify/delete conflict: keep it deleted.
+- Fork CI checks GitHub's merge of the pull request into `main`, the tree that would land. Merge only
+  when it is green, with a merge commit. Branch protection requires Fork CI and allows only merge
+  commits, so upstream's commits stay ancestors of fork `main`.
+- No schedule runs the sync. Agree a schedule with the migration owner before adding one.
+
+## Guards against upstream
+
+- **Workflows.** Upstream's workflows need upstream's runners and secrets. They stay disabled in the
+  fork; `Scripts/fork/disable-upstream-workflows.sh` disables any that GitHub registers, and reports
+  any it could not disable.
+- **In-app updates.** Tinycast updates itself from GitHub Releases. The fork build reads the fork's
+  releases (`ReleaseFeed.repository`), and fork tags never parse as an app version, so the updater
+  offers nothing. Upstream's app writes the same `update-check.json` cache, so the fork ignores a
+  cached release that is not hosted by the fork. Upstream's releases are never offered, even though
+  upstream's updater would trust them. `ForkTests` fails if a merge undoes either guard. About still
+  reports "up to date"; the installer is the update path.
+- **Homebrew.** Upstream's cask would replace or delete the fork's app, so the installer refuses to
+  run while the cask is installed.
+
+## Fork CI
+
+`.github/workflows/fork-ci.yml` runs on each pull request to `main`, each push to `main` and on
+demand. It runs `Scripts/lint.sh` and the full test suite on GitHub's `xcode-27` runner, runs
+`Scripts/fork/test-install.sh`, and checks that no upstream workflow is active.
+Builds are ad-hoc signed and use no secrets. Both runners are free for a public repository. The upstream
+suites that cannot pass on a hosted runner are listed with their reasons in
+`Scripts/fork/ci-skipped-tests.txt`; run them locally when a change touches what they cover.
+
+## Fork Release
+
+`.github/workflows/fork-release.yml` runs when Fork CI passes on a push to `main`, and skips a commit
+that changes only docs since the last release. It builds that exact commit and publishes
+`fork-v<upstream version>-<run>.<attempt>-<commit>` with `Tinycast-<tag>.zip` and its `.sha256`. The
+app keeps upstream's bundle id. Its version is the newest upstream release tag in the tree, and its
+build number is 100000 plus the run number, above upstream's.
+
+The build is signed with the fork's self-signed certificate **Tinycast Fork**. macOS keeps
+Accessibility and Input Monitoring grants across updates only while the certificate stays the same.
+
+- The certificate, key and `.p12` password are in `_shared/signing/` of the local repository
+  container, never in Git.
+- The `fork-release` environment holds `FORK_SIGNING_P12_BASE64` and `FORK_SIGNING_P12_PASSWORD`. It
+  deploys from `main` only, and no pull request workflow references it.
+- `Scripts/fork/signing-cert.sha256` pins the certificate. The release job and the installer refuse
+  a build signed by any other certificate.
+- A self-signed build cannot claim iCloud's entitlements, so iCloud Sync is unavailable in the fork.
+
+## Install, update and roll back
+
+```sh
+Scripts/fork/install.sh                # install or update to the newest fork release
+Scripts/fork/install.sh --tag <tag>    # a specific fork release
+Scripts/fork/install.sh --zip <file>   # a local build
+Scripts/fork/install.sh --rollback     # put back the app the last install replaced
+Scripts/fork/install.sh --list         # the apps kept for rollback
+```
+
+The installer checks the zip's SHA-256, the bundle id, the code signature and the pinned certificate,
+then stages and checks the copy beside the installed app. Only then does it quit Tinycast normally, so
+the Hyper Key hands its key back. It refuses when Tinycast runs from another folder.
+It zips the installed app into `~/Library/Application Support/Tinycast Fork/Rollback/`, swaps in the
+new app and opens it. If the swap fails, it puts the old app back. It keeps the three newest replaced
+apps, as zips so macOS never opens one. `--app-dir`, `--state-dir` and `--no-launch` point it at a
+scratch folder, which is how `Scripts/fork/test-install.sh` tests it.
+
+Preferences, data and the bundle id stay the same, so an update keeps every setting. The first
+install over upstream's Developer ID build changes the signature, so macOS asks again for
+Accessibility, Input Monitoring and other grants. Keychain items ask once for access. Rolling back to
+the upstream build brings back its signature, while that zip is still among the three kept.
+
+Updates are manual: run the installer again. No job checks for updates on any Mac.
+
+## One-time repository setup
+
+Done once for the fork; repeat only after replacing the certificate.
+
+1. Create the environment `fork-release` with a deployment branch policy of `main` only, and add the
+   two secrets from `_shared/signing/` (`base64 -i cert.p12`, and the password at `gh`'s prompt).
+2. After GitHub registers the workflows, run `Scripts/fork/disable-upstream-workflows.sh`.
+3. Protect `main`: require the Fork CI checks, and allow only merge commits.

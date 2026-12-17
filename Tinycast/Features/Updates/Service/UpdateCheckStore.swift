@@ -52,9 +52,11 @@ final class UpdateCheckStore {
         guard let data = try? Data(contentsOf: fileURL),
             let cache = try? JSONDecoder().decode(Cache.self, from: data)
         else { return }
+        installedVersion = cache.installedVersion
+        // Fork: upstream's app writes this same file, and its release must never be offered here.
+        guard !(cache.latest.map(ReleaseFeed.isUpstreamRelease) ?? false) else { return }
         latest = cache.latest
         lastCheckedAt = cache.lastCheckedAt
-        installedVersion = cache.installedVersion
     }
 
     deinit { pump?.cancel() }

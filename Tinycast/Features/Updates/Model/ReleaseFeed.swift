@@ -11,7 +11,14 @@ struct AvailableRelease: Codable, Hashable, Sendable {
 
 /// Nothing throws: an unusable body means nothing to install, and the pump retries.
 enum ReleaseFeed {
-    static let repository = "abue-ammar/tinycast"
+    // Fork: its releases install through Scripts/fork/install.sh, so the feed offers nothing.
+    static let repository = "Yarden-zamir/tinycast"
+
+    static let upstreamRepository = "abue-ammar/tinycast"
+
+    static func isUpstreamRelease(_ release: AvailableRelease) -> Bool {
+        release.assetURL.absoluteString.lowercased().hasPrefix("https://github.com/\(upstreamRepository)/")
+    }
 
     /// The newest release this channel accepts, ignoring drafts and anything without a usable zip.
     static func newest(from data: Data, channel: ReleaseChannel) -> AvailableRelease? {
