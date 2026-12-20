@@ -444,7 +444,8 @@ final class SettingsProcessController {
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
             extensions: extensionsStatus(),
-            keyRemapping: core.keyRemaps.report)
+            keyRemapping: core.keyRemaps.report,
+            functionKeyPassthrough: core.functionKeys.status)
     }
 
     private func extensionsStatus() -> MainAppStatus.Extensions {

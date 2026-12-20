@@ -200,6 +200,11 @@ final class AppSettings {
         didSet { defaults.set(keyRemappingEnabled, forKey: Key.keyRemappingEnabled.rawValue) }
     }
 
+    /// Rewrites F1–F10 for every app, so no import or settings.json may switch it on.
+    var functionKeyPassthrough: Bool {
+        didSet { defaults.set(functionKeyPassthrough, forKey: Key.functionKeyPassthrough.rawValue) }
+    }
+
     var keyRemaps: [KeyRemap] {
         didSet { defaults.set(keyRemaps.map(\.fields), forKey: Key.keyRemaps.rawValue) }
     }
@@ -764,6 +769,7 @@ final class AppSettings {
         case .hyperKeySecureInputCompatibility: adopt(\.hyperKeySecureInputCompatibility, from: stored)
         case .keyRemappingEnabled: adopt(\.keyRemappingEnabled, from: stored)
         case .keyRemaps: adopt(\.keyRemaps, from: stored)
+        case .functionKeyPassthrough: adopt(\.functionKeyPassthrough, from: stored)
         case .emojiEnabled: adopt(\.emojiEnabled, from: stored)
         case .emojiSkinTone: adopt(\.emojiSkinTone, from: stored)
         case .emojiGridColumns: adopt(\.emojiGridColumns, from: stored)
@@ -931,6 +937,7 @@ final class AppSettings {
         hyperKeySecureInputCompatibility = defaults.bool(
             forKey: Key.hyperKeySecureInputCompatibility.rawValue)
         keyRemappingEnabled = defaults.bool(forKey: Key.keyRemappingEnabled.rawValue)
+        functionKeyPassthrough = defaults.bool(forKey: Key.functionKeyPassthrough.rawValue)
         keyRemaps =
             (defaults.array(forKey: Key.keyRemaps.rawValue) as? [[String: String]])?
             .compactMap(KeyRemap.init(fields:)) ?? []

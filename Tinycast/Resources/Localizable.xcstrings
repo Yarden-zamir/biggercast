@@ -64204,6 +64204,58 @@
         }
       }
     },
+    "Function Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktionstasten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclas de función"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touches de fonction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファンクションキー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기능 키"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teclas de função"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Функциональные клавиши"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "功能键"
+          }
+        }
+      }
+    },
     "Future Value" : {
       "comment" : "Calculator answer badge",
       "localizations" : {
@@ -68012,6 +68064,58 @@
         }
       }
     },
+    "Hyper with F1 to F10 runs the same shortcut as the key alone. Any other modifier with F1 to F10 sends the plain key to the app in front." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper mit F1 bis F10 führt denselben Kurzbefehl aus wie die Taste allein. Jede andere Sondertaste mit F1 bis F10 sendet die einfache Taste an die App im Vordergrund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper con F1 a F10 ejecuta el mismo atajo que la tecla sola. Cualquier otro modificador con F1 a F10 envía la tecla sin modificar a la app en primer plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper avec F1 à F10 exécute le même raccourci que la touche seule. Tout autre modificateur avec F1 à F10 envoie la touche simple à l’app au premier plan."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper と F1〜F10 の組み合わせは、そのキー単体と同じショートカットを実行します。それ以外の修飾キーと F1〜F10 の組み合わせは、最前面のアプリに修飾キーなしのキーを送ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper와 F1~F10을 함께 누르면 해당 키만 눌렀을 때와 같은 단축키가 실행됩니다. 다른 보조 키와 F1~F10을 함께 누르면 맨 앞의 앱에 보조 키 없는 키가 전달됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper com F1 a F10 executa o mesmo atalho que a tecla sozinha. Qualquer outro modificador com F1 a F10 envia a tecla simples para o app em primeiro plano."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper с F1–F10 запускает то же сочетание, что и сама клавиша. Любой другой модификатор с F1–F10 отправляет обычную клавишу приложению на переднем плане."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyper 加 F1 至 F10 会运行与单独按该键相同的快捷键。其他任何修饰键加 F1 至 F10 会将不带修饰键的按键发送给最前面的应用。"
+          }
+        }
+      }
+    },
     "Icon" : {
       "localizations" : {
         "de" : {
@@ -68216,6 +68320,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果这是 shell 别名或函数，请为此命令打开“载入 Shell 环境”。"
+          }
+        }
+      }
+    },
+    "Ignore modifiers on F1 to F10" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sondertasten bei F1 bis F10 ignorieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorar modificadores en F1 a F10"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer les modificateurs sur F1 à F10"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F1〜F10 で修飾キーを無視"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F1~F10에서 보조 키 무시"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorar modificadores em F1 a F10"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Игнорировать модификаторы на F1–F10"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 F1 至 F10 上忽略修饰键"
           }
         }
       }
@@ -120234,6 +120390,58 @@
         }
       }
     },
+    "Shortcuts that use a modifier with F1 to F10, such as ⌘F5 for VoiceOver, stop working." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehle mit einer Sondertaste und F1 bis F10, etwa ⌘F5 für VoiceOver, funktionieren nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos que usan un modificador con F1 a F10, como ⌘F5 para VoiceOver, dejan de funcionar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis qui associent un modificateur à F1 à F10, comme ⌘F5 pour VoiceOver, ne fonctionnent plus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘F5（VoiceOver）など、修飾キーと F1〜F10 を組み合わせたショートカットは使えなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver용 ⌘F5처럼 보조 키와 F1~F10을 함께 쓰는 단축키는 작동하지 않습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atalhos que usam um modificador com F1 a F10, como ⌘F5 para o VoiceOver, deixam de funcionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сочетания с модификатором и F1–F10, например ⌘F5 для VoiceOver, перестают работать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用修饰键加 F1 至 F10 的快捷键（例如用于 VoiceOver 的 ⌘F5）将无法使用。"
+          }
+        }
+      }
+    },
     "Shortcuts with missing targets: %lld" : {
       "localizations" : {
         "de" : {
@@ -139092,6 +139300,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast %1$@ · 上次同步：%2$@"
+          }
+        }
+      }
+    },
+    "Tinycast needs Accessibility access to read F1 to F10." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast benötigt Zugriff auf die Bedienungshilfen, um F1 bis F10 zu lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast necesita acceso de Accesibilidad para leer F1 a F10."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast a besoin de l’accès Accessibilité pour lire F1 à F10."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F1〜F10 を読み取るには、Tinycast にアクセシビリティへのアクセスが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "F1~F10을 읽으려면 Tinycast에 손쉬운 사용 접근 권한이 필요합니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Tinycast precisa de acesso de Acessibilidade para ler F1 a F10."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast нужен доступ к Универсальному доступу, чтобы читать F1–F10."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast 需要辅助功能权限才能读取 F1 至 F10。"
           }
         }
       }

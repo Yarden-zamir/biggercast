@@ -105,6 +105,8 @@ enum SettingsBackupCoverage {
             "Dictation memory use stays a device-local preference.",
         AppSettingsKey.clipboardTextSearchEnabled.rawValue:
             "Background OCR is an opt-in processing choice on this Mac; a backup must not enable it.",
+        AppSettingsKey.functionKeyPassthrough.rawValue:
+            "Rewrites F1–F10 for every app on this Mac; an import must not switch it on.",
         AppSettingsKey.keyRemappingEnabled.rawValue:
             "Rewrites keys below every app on this Mac; an import must not switch it on.",
         AppSettingsKey.snippetsEnabled.rawValue:

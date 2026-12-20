@@ -442,6 +442,43 @@ The one-second watchdog retries `apply()` while waiting for a grant, a refused r
 An active key with an unconfirmed initial mapping gets a single follow-up check. The HID remap
 outlives the process, so `applicationWillTerminate` takes it off every keyboard before exiting.
 
+## Function key passthrough
+
+Settings → Key Remapping → Function Keys → **Ignore modifiers on F1 to F10**, off by default. It lets
+F1 to F10 be the only bindings a keyboard needs, such as Dock keys bound to plain F-keys, while a
+keyboard that sends Hyper with F-keys (a Dygma's number row) and any modifier chord still work.
+
+| Pressed                                     | Result                                                     |
+| ------------------------------------------- | ---------------------------------------------------------- |
+| F1 to F10 alone                             | Unchanged: Carbon runs the F-key's shortcut, if any        |
+| Hyper (⌃⌥⇧⌘, or ⌃⌥⌘ if Hyper leaves out ⇧) | The modifiers are cleared, so the F-key's shortcut runs    |
+| Any other modifier or mix with F1 to F10    | The plain F-key goes to the frontmost app, no shortcut     |
+| F11 and up, and every other key             | Unchanged                                                  |
+
+- **`FunctionKeyRouter` is the only thing that decides, once per press.** Fn, the numeric-pad bit
+  and Caps Lock are never modifiers here, and they are kept on the event. The repeats and release
+  follow the press whatever changes mid-hold: a plain F5 held for push-to-talk dictation still
+  reaches Carbon on release after Shift goes down, and a delivered key's release reaches the same app.
+  ⌃⌥⌘ counts as Hyper only while the Hyper Key is set to leave out Shift.
+- **A plain key never reaches Carbon.** `FunctionKeyPassthroughTap` swallows the event and posts a copy
+  with `postToPid`, which skips the global hotkey matcher. A Carbon hotkey on the plain F-key would
+  otherwise catch it again. The copy carries the `"TYFK"` tag, and the tap passes over anything tagged.
+  It goes to Tinycast itself while one of its panels is key, since they don't activate the app, and
+  otherwise to the frontmost app as last reported by `didActivateApplication`.
+- **It runs after the Hyper Key.** The tap is appended at the HID level, after `HyperKeyTap`'s
+  head-inserted tap, so a Hyper chord built from Caps Lock arrives as Hyper. HID remaps happen below
+  every tap, so a key remapped to F1 counts as F1.
+- **Off leaves nothing behind.** The tap lives in the process, so turning the switch off, quitting or
+  crashing restores the keys. The switch travels in no backup and no settings.json, because it
+  rewrites keystrokes for every app.
+- **It needs Accessibility**, like the Hyper Key. Without it, or when macOS refuses the tap, Settings
+  says so with **Grant Access…**, the keys behave as if the switch were off, and the health ticker
+  retries until the grant reads back. `eventTapRemoved` fires for any app's tap, so only a tap of ours
+  that macOS disabled is rebuilt.
+- **Modifier shortcuts on F1 to F10 stop working while it is on**, including macOS's own such as ⌘F5
+  for VoiceOver; Settings says so. Inside Secure Input no tap sees keys, so every F-key shortcut,
+  modified or not, behaves as it would with the switch off.
+
 ## Recorder
 
 In a **Record Hotkey** field, press a key by itself and confirm with Return.

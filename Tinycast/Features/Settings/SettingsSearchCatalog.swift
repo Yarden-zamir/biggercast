@@ -461,7 +461,10 @@ enum SettingsSearchCatalog {
             .keyRemappingKeys, "Remap keys",
             keywords: [
                 "remap", "caps lock", "modifier", "swap", "keyboard", "f18", "hidutil"
-            ])
+            ]),
+        .init(
+            .keyRemappingFunctionKeys, "Ignore modifiers on F1 to F10",
+            keywords: ["function keys", "f1", "f10", "hyper", "dock", "dygma", "passthrough", "shift"])
     ]
 
     private static let navigation: [SettingsSearchEntry] = [
