@@ -14,6 +14,7 @@ enum AppSettingsKey: String, CaseIterable {
     case hyperKeySecureInputCompatibility = "hyperKeySecureInputCompatibility"
     case keyRemappingEnabled = "keyRemappingEnabled"
     case keyRemaps = "keyRemaps"
+    case functionKeyPassthrough = "functionKeyPassthrough"
     case emojiEnabled = "emojiEnabled"
     case emojiSkinTone = "emojiSkinTone"
     case emojiGridColumns = "emojiGridColumns"

@@ -442,6 +442,36 @@ The one-second watchdog retries `apply()` while waiting for a grant, a refused r
 An active key with an unconfirmed initial mapping gets a single follow-up check. The HID remap
 outlives the process, so `applicationWillTerminate` takes it off every keyboard before exiting.
 
+## Function key passthrough
+
+Settings → Key Remapping → Function Keys → **Ignore modifiers on F1 to F10**, off by default. It lets
+F1 to F10 be the only bindings a keyboard needs, such as Dock keys bound to plain F-keys, while a
+keyboard that sends Hyper with F-keys (a Dygma's number row) and any modifier chord still work.
+
+| Pressed                                     | Result                                                     |
+| ------------------------------------------- | ---------------------------------------------------------- |
+| F1 to F10 alone                             | Unchanged: Carbon runs the F-key's shortcut, if any        |
+| Hyper (exactly ⌃⌥⇧⌘) with F1 to F10         | The modifiers are cleared, so the F-key's shortcut runs    |
+| Any other modifier or mix with F1 to F10    | The plain F-key goes to the frontmost app, no shortcut     |
+| F11 and up, and every other key             | Unchanged                                                  |
+
+- **`FunctionKeyRouter` is the only thing that decides.** Fn, the numeric-pad bit and Caps Lock are
+  never modifiers here, and they are kept on the event. A release follows its press, even when a
+  modifier was let go first, so the app that got a key down gets its key up.
+- **A plain key never reaches Carbon.** `FunctionKeyPassthroughTap` swallows the event and posts a copy
+  with `postToPid` to the frontmost app, which skips the global hotkey matcher. A Carbon hotkey on the
+  plain F-key would otherwise catch it again. The copy carries the `"TYFK"` tag, and the tap passes
+  over anything tagged.
+- **It runs after the Hyper Key.** The tap is appended at the HID level, after `HyperKeyTap`'s
+  head-inserted tap, so a Hyper chord built from Caps Lock arrives as Hyper. HID remaps happen below
+  every tap, so a key remapped to F1 counts as F1.
+- **Off leaves nothing behind.** The tap lives in the process, so turning the switch off, quitting or
+  crashing restores the keys. The switch travels in no backup and no settings.json, because it
+  rewrites keystrokes for every app.
+- **It needs Accessibility**, like the Hyper Key. Without it, Settings says so with **Grant Access…**,
+  and the keys behave as if the switch were off. A permission change or a removed tap re-applies it.
+- Inside Secure Input no tap sees keys, so only plain F-key shortcuts run there.
+
 ## Recorder
 
 In a **Record Hotkey** field, press a key by itself and confirm with Return.

@@ -27,6 +27,7 @@ struct SettingsDetailView: View {
             case .keyRemapping:
                 Form {
                     KeyRemapSettingsSection()
+                    FunctionKeyPassthroughSection()
                 }
                 .formStyle(.grouped)
                 .settingsScrollTarget(.keyRemapping)

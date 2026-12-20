@@ -31,6 +31,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var hyperKey = HyperKeyManager(
         settings: settings, hotKeys: hotKeys)
     @ObservationIgnored private(set) lazy var keyRemaps = KeyRemapManager(settings: settings)
+    @ObservationIgnored private(set) lazy var functionKeys = FunctionKeyPassthrough(settings: settings)
     let windowMover = WindowMover()
     let spaceSwitcher = SpaceSwitcher()
     let inputSourceSwitcher = InputSourceSwitcher()
@@ -475,6 +476,7 @@ final class AppCore {
             hyperKey.onRemapChange = { [weak self] in self?.keyRemaps.hyperKeyChanged() }
             hyperKey.start()
             keyRemaps.start()
+            functionKeys.start()
 
             snippetsStore.onSnapshot = { [weak self] snapshot in
                 guard let self else { return }
@@ -726,6 +728,7 @@ final class AppCore {
         emojiIndex.stop()
         // HID remaps are the teardown that outlives the process; key remaps go before Hyper's.
         keyRemaps.prepareForTermination()
+        functionKeys.prepareForTermination()
         hyperKey.prepareForTermination()
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()

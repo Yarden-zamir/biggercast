@@ -68,4 +68,5 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var updates = Updates()
     var extensions = Extensions()
     var keyRemapping = KeyRemapReport()
+    var functionKeyPassthrough = FunctionKeyPassthrough.Status.off
 }
