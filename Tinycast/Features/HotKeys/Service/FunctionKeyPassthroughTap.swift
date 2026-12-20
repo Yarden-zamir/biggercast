@@ -26,7 +26,7 @@ final class FunctionKeyPassthroughTap {
             ) -> CFMachPort?
         let enable: @Sendable (CFMachPort, Bool) -> Void
         let isEnabled: @Sendable (CFMachPort) -> Bool
-        /// Posting to one process skips the global hotkey matcher, so the plain key can't loop back.
+        /// Posting to one process skips the hotkey matcher, so the plain key can't loop back.
         let deliver: @Sendable (CGEvent, pid_t) -> Void
 
         static let hid = Installer(
@@ -56,8 +56,9 @@ final class FunctionKeyPassthroughTap {
     /// Nil until the worker has installed the tap, so a rebuild never races its own start.
     var isEnabled: Bool? { session?.isPortEnabled }
 
-    /// Runs on the main actor when macOS refuses the tap, as it does without Accessibility.
-    var onInstallFailed: (@MainActor @Sendable () -> Void)?
+    /// The current session's outcome: installed, or refused as macOS does without Accessibility.
+    var onInstall: (@MainActor (Bool) -> Void)?
+    private var sessionID = UUID()
 
     func enable(frontmost: pid_t?, hyperChords: Set<UInt64>) {
         guard session?.isActive != true else {
@@ -65,7 +66,13 @@ final class FunctionKeyPassthroughTap {
             session?.setHyperChords(hyperChords)
             return
         }
-        let session = Session(installer: installer, onInstallFailed: onInstallFailed)
+        let id = UUID()
+        sessionID = id
+        // A late report from a replaced session must not touch the one that took its place.
+        let session = Session(installer: installer) { [weak self] installed in
+            guard let self, self.sessionID == id else { return }
+            self.onInstall?(installed)
+        }
         session.setFrontmost(frontmost)
         session.setHyperChords(hyperChords)
         self.session = session
@@ -102,11 +109,11 @@ final class FunctionKeyPassthroughTap {
 
         private let state = Mutex(State())
         private let installer: Installer
-        private let onInstallFailed: (@MainActor @Sendable () -> Void)?
+        private let onInstall: @MainActor @Sendable (Bool) -> Void
 
-        init(installer: Installer, onInstallFailed: (@MainActor @Sendable () -> Void)? = nil) {
+        init(installer: Installer, onInstall: @escaping @MainActor @Sendable (Bool) -> Void = { _ in }) {
             self.installer = installer
-            self.onInstallFailed = onInstallFailed
+            self.onInstall = onInstall
         }
 
         var isActive: Bool { state.withLock { $0.isActive } }
@@ -134,7 +141,10 @@ final class FunctionKeyPassthroughTap {
                 let action = state.router.route(
                     keyDown: type == .keyDown, isRepeat: isRepeat, keyCode: keyCode, flags: event.flags)
                 guard case .deliver = action else { return (action, nil as pid_t?) }
-                let target = state.targets[keyCode] ?? state.frontmost
+                // A fresh press goes where typing goes now; only its repeats and release follow it.
+                let target =
+                    type == .keyDown && !isRepeat
+                    ? state.frontmost : state.targets[keyCode] ?? state.frontmost
                 if type == .keyUp { state.targets[keyCode] = nil } else { state.targets[keyCode] = target }
                 return (action, target)
             }
@@ -182,7 +192,7 @@ final class FunctionKeyPassthroughTap {
                         .cghidEventTap, .tailAppendEventTap, .defaultTap, CGEventMask(mask),
                         functionKeyTapCallback, Unmanaged.passUnretained(self).toOpaque())
                 else {
-                    if let onInstallFailed { Task { @MainActor in onInstallFailed() } }
+                    Task { @MainActor [onInstall] in onInstall(false) }
                     return
                 }
                 defer {
@@ -200,6 +210,7 @@ final class FunctionKeyPassthroughTap {
                     return true
                 }
                 guard shouldRun else { return }
+                Task { @MainActor [onInstall] in onInstall(true) }
                 CFRunLoopRun()
             }
         }

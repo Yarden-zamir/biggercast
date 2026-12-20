@@ -149,6 +149,15 @@ struct FunctionKeyPassthroughTests {
         #expect(rig.delivered.withLock { $0.map(\.pid) } == [4242, 4242])
     }
 
+    /// A release the tap never saw must not pin the next press of that key to the old app.
+    @Test func aFreshPressGoesToTheAppInFrontNow() throws {
+        let rig = TapRig()
+        _ = rig.session.process(try Self.event(kVK_F9, down: true, flags: .maskShift), type: .keyDown)
+        rig.session.setFrontmost(777)
+        _ = rig.session.process(try Self.event(kVK_F9, down: true, flags: .maskShift), type: .keyDown)
+        #expect(rig.delivered.withLock { $0.map(\.pid) } == [4242, 777])
+    }
+
     @Test func withNoFrontmostAppTheKeyGoesOnUnchanged() throws {
         let rig = TapRig(frontmost: nil)
         let event = try Self.event(kVK_F5, down: true, flags: .maskCommand)
@@ -166,9 +175,8 @@ struct FunctionKeyPassthroughTests {
 
         rig.settings.functionKeyPassthrough = true
         rig.manager.apply()
-        #expect(rig.manager.status == .active)
         try await rig.waitForCreates(1)
-        #expect(rig.manager.status == .active)
+        try await rig.waitForStatus(.active)
 
         rig.settings.functionKeyPassthrough = false
         rig.manager.apply()
@@ -180,10 +188,7 @@ struct FunctionKeyPassthroughTests {
         rig.settings.functionKeyPassthrough = true
         rig.manager.apply()
         try await rig.waitForCreates(1)
-        for _ in 0..<100 where rig.manager.status != .needsAccessibility {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(rig.manager.status == .needsAccessibility)
+        try await rig.waitForStatus(.needsAccessibility)
     }
 
     @Test func withoutAccessibilityItSaysSoAndInstallsNothing() async throws {
@@ -255,7 +260,13 @@ private final class ManagerRig {
             enable: { _, _ in }, isEnabled: { _ in true }, deliver: { _, _ in })
         manager = FunctionKeyPassthrough(
             settings: settings, tap: FunctionKeyPassthroughTap(installer: installer), isTrusted: { trusted })
-        manager.start()
+    }
+
+    func waitForStatus(_ status: FunctionKeyPassthrough.Status) async throws {
+        for _ in 0..<100 where manager.status != status {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(manager.status == status)
     }
 
     func waitForCreates(_ count: Int) async throws {

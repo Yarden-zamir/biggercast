@@ -26,10 +26,10 @@ final class FunctionKeyPassthrough: HealthCheckable {
         self.settings = settings
         self.tap = tap
         self.isTrusted = isTrusted
+        tap.onInstall = { [weak self] installed in self?.installed(installed) }
     }
 
     func start() {
-        tap.onInstallFailed = { [weak self] in self?.installFailed() }
         observeSettings()
         let workspace = NSWorkspace.shared.notificationCenter
         let local = NotificationCenter.default
@@ -60,9 +60,8 @@ final class FunctionKeyPassthrough: HealthCheckable {
         guard !isTerminating, settings.functionKeyPassthrough else { return set(.off) }
         // tccd announces a change before the grant reads back, so the ticker keeps asking.
         guard isTrusted() else { return set(.needsAccessibility) }
+        // The status follows what the tap reports, so a refused tap never flickers to Active.
         tap.enable(frontmost: target, hyperChords: hyperChords)
-        healthTicker?.unsubscribe(self)
-        if status != .active { status = .active }
     }
 
     func healthCheck() {
@@ -76,9 +75,11 @@ final class FunctionKeyPassthrough: HealthCheckable {
         apply()
     }
 
-    private func installFailed() {
-        guard status == .active else { return }
-        set(.needsAccessibility)
+    private func installed(_ installed: Bool) {
+        guard !isTerminating, settings.functionKeyPassthrough else { return }
+        guard installed else { return set(.needsAccessibility) }
+        healthTicker?.unsubscribe(self)
+        if status != .active { status = .active }
     }
 
     private func set(_ status: Status) {

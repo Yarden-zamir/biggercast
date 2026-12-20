@@ -26,7 +26,7 @@ struct FunctionKeyRouter: Sendable {
     /// Chords that count as Hyper: all four, plus ⌃⌥⌘ when the Hyper Key leaves out Shift.
     var hyperChords: Set<UInt64> = [modifiers.rawValue]
 
-    /// Decided once per press, so its repeats and release go the same way whatever changes mid-hold.
+    /// Decided once per press, so its repeats and release go the same way whatever changes.
     private var held: [Int64: Route] = [:]
 
     static func withoutModifiers(_ flags: CGEventFlags) -> CGEventFlags {
