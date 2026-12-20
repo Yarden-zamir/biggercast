@@ -25,6 +25,7 @@ final class FunctionKeyPassthroughTap {
                 CGEventTapCallBack, UnsafeMutableRawPointer?
             ) -> CFMachPort?
         let enable: @Sendable (CFMachPort, Bool) -> Void
+        let isEnabled: @Sendable (CFMachPort) -> Bool
         /// Posting to one process skips the global hotkey matcher, so the plain key can't loop back.
         let deliver: @Sendable (CGEvent, pid_t) -> Void
 
@@ -34,6 +35,7 @@ final class FunctionKeyPassthroughTap {
                     tap: $0, place: $1, options: $2, eventsOfInterest: $3, callback: $4, userInfo: $5)
             },
             enable: { CGEvent.tapEnable(tap: $0, enable: $1) },
+            isEnabled: { CGEvent.tapIsEnabled(tap: $0) },
             deliver: { $0.postToPid($1) })
     }
 
@@ -51,12 +53,21 @@ final class FunctionKeyPassthroughTap {
         session?.stop()
     }
 
-    var isEnabled: Bool { session?.isActive == true }
+    /// Nil until the worker has installed the tap, so a rebuild never races its own start.
+    var isEnabled: Bool? { session?.isPortEnabled }
 
-    func enable(frontmost: pid_t?) {
-        guard session?.isActive != true else { return session?.setFrontmost(frontmost) ?? () }
-        let session = Session(installer: installer)
+    /// Runs on the main actor when macOS refuses the tap, as it does without Accessibility.
+    var onInstallFailed: (@MainActor @Sendable () -> Void)?
+
+    func enable(frontmost: pid_t?, hyperChords: Set<UInt64>) {
+        guard session?.isActive != true else {
+            session?.setFrontmost(frontmost)
+            session?.setHyperChords(hyperChords)
+            return
+        }
+        let session = Session(installer: installer, onInstallFailed: onInstallFailed)
         session.setFrontmost(frontmost)
+        session.setHyperChords(hyperChords)
         self.session = session
         let thread = Thread { session.run() }
         thread.name = "com.tinycast.function-keys"
@@ -85,19 +96,31 @@ final class FunctionKeyPassthroughTap {
             var installation: Installation?
             var router = FunctionKeyRouter()
             var frontmost: pid_t?
+            /// The app each delivered press went to, so its repeats and release follow it there.
+            var targets: [Int64: pid_t] = [:]
         }
 
         private let state = Mutex(State())
         private let installer: Installer
+        private let onInstallFailed: (@MainActor @Sendable () -> Void)?
 
-        init(installer: Installer) {
+        init(installer: Installer, onInstallFailed: (@MainActor @Sendable () -> Void)? = nil) {
             self.installer = installer
+            self.onInstallFailed = onInstallFailed
         }
 
         var isActive: Bool { state.withLock { $0.isActive } }
 
+        var isPortEnabled: Bool? {
+            state.withLock { $0.installation.map { installer.isEnabled($0.port) } }
+        }
+
         func setFrontmost(_ pid: pid_t?) {
             state.withLock { $0.frontmost = pid }
+        }
+
+        func setHyperChords(_ chords: Set<UInt64>) {
+            state.withLock { $0.router.hyperChords = chords }
         }
 
         /// Nil swallows the event; anything else continues down the chain to Carbon and the app.
@@ -105,11 +128,15 @@ final class FunctionKeyPassthroughTap {
             guard type == .keyDown || type == .keyUp,
                 event.getIntegerValueField(.eventSourceUserData) != FunctionKeyPassthroughTap.syntheticTag
             else { return event }
-            let (action, frontmost) = state.withLock { state in
+            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let (action, target) = state.withLock { state in
                 let action = state.router.route(
-                    keyDown: type == .keyDown,
-                    keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags)
-                return (action, state.frontmost)
+                    keyDown: type == .keyDown, isRepeat: isRepeat, keyCode: keyCode, flags: event.flags)
+                guard case .deliver = action else { return (action, nil as pid_t?) }
+                let target = state.targets[keyCode] ?? state.frontmost
+                if type == .keyUp { state.targets[keyCode] = nil } else { state.targets[keyCode] = target }
+                return (action, target)
             }
             switch action {
             case .pass:
@@ -119,10 +146,10 @@ final class FunctionKeyPassthroughTap {
                 return event
             case .deliver(let flags):
                 // With no app to receive it, the key goes on unchanged rather than vanishing.
-                guard let frontmost, let copy = event.copy() else { return event }
+                guard let target, let copy = event.copy() else { return event }
                 copy.flags = flags
                 copy.setIntegerValueField(.eventSourceUserData, value: FunctionKeyPassthroughTap.syntheticTag)
-                installer.deliver(copy, frontmost)
+                installer.deliver(copy, target)
                 return nil
             }
         }
@@ -149,11 +176,15 @@ final class FunctionKeyPassthroughTap {
                 }
                 let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
                 // After the Hyper Key's head-inserted tap, so a Hyper chord arrives already built.
-                guard isActive,
+                guard isActive else { return }
+                guard
                     let port = installer.create(
                         .cghidEventTap, .tailAppendEventTap, .defaultTap, CGEventMask(mask),
                         functionKeyTapCallback, Unmanaged.passUnretained(self).toOpaque())
-                else { return }
+                else {
+                    if let onInstallFailed { Task { @MainActor in onInstallFailed() } }
+                    return
+                }
                 defer {
                     installer.enable(port, false)
                     CFMachPortInvalidate(port)

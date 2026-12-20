@@ -79,6 +79,33 @@ struct FunctionKeyPassthroughTests {
         #expect(router.route(keyDown: false, keyCode: f2, flags: []) == .pass)
     }
 
+    /// Push-to-talk on plain F5: Shift arriving mid-hold must not steal the release from Carbon.
+    @Test func aPlainPressKeepsItsReleaseForCarbonWhenAModifierJoins() {
+        var router = FunctionKeyRouter()
+        let f5 = Int64(kVK_F5)
+        #expect(router.route(keyDown: true, keyCode: f5, flags: []) == .pass)
+        #expect(router.route(keyDown: true, isRepeat: true, keyCode: f5, flags: .maskShift) == .pass)
+        #expect(router.route(keyDown: false, keyCode: f5, flags: .maskShift) == .pass)
+    }
+
+    /// Letting go of Shift mid-hold must not hand the repeats or the release to Carbon.
+    @Test func aDeliveredPressKeepsItsRepeatsAndReleaseWhenTheModifierLeaves() {
+        var router = FunctionKeyRouter()
+        let f1 = Int64(kVK_F1)
+        #expect(router.route(keyDown: true, keyCode: f1, flags: .maskShift) == .deliver([]))
+        #expect(router.route(keyDown: true, isRepeat: true, keyCode: f1, flags: []) == .deliver([]))
+        #expect(router.route(keyDown: false, keyCode: f1, flags: []) == .deliver([]))
+    }
+
+    @Test func hyperWithoutShiftCountsOnlyWhenTheHyperKeyLeavesShiftOut() {
+        let threeKey: CGEventFlags = [.maskControl, .maskAlternate, .maskCommand]
+        var router = FunctionKeyRouter()
+        #expect(router.route(keyDown: true, keyCode: Int64(kVK_F4), flags: threeKey) == .deliver([]))
+        router.hyperChords.insert(threeKey.rawValue)
+        #expect(router.route(keyDown: true, keyCode: Int64(kVK_F6), flags: threeKey) == .rewrite([]))
+        #expect(router.route(keyDown: true, keyCode: Int64(kVK_F7), flags: Self.hyper) == .rewrite([]))
+    }
+
     // MARK: Tap
 
     @Test func aModifiedKeyGoesOnlyToTheFrontmostAppAndNeverLoops() throws {
@@ -114,6 +141,14 @@ struct FunctionKeyPassthroughTests {
         #expect(result.flags == .maskSecondaryFn)
     }
 
+    @Test func aReleaseGoesToTheAppThatGotThePress() throws {
+        let rig = TapRig()
+        _ = rig.session.process(try Self.event(kVK_F8, down: true, flags: .maskAlternate), type: .keyDown)
+        rig.session.setFrontmost(777)
+        _ = rig.session.process(try Self.event(kVK_F8, down: false, flags: []), type: .keyUp)
+        #expect(rig.delivered.withLock { $0.map(\.pid) } == [4242, 4242])
+    }
+
     @Test func withNoFrontmostAppTheKeyGoesOnUnchanged() throws {
         let rig = TapRig(frontmost: nil)
         let event = try Self.event(kVK_F5, down: true, flags: .maskCommand)
@@ -124,7 +159,7 @@ struct FunctionKeyPassthroughTests {
     // MARK: Lifecycle
 
     @Test func offInstallsNothingAndOnInstallsTheTap() async throws {
-        let rig = try ManagerRig(trusted: true)
+        let rig = try ManagerRig(trusted: true, installs: true)
         rig.manager.apply()
         #expect(rig.manager.status == .off)
         #expect(rig.creates.withLock { $0 } == 0)
@@ -133,10 +168,22 @@ struct FunctionKeyPassthroughTests {
         rig.manager.apply()
         #expect(rig.manager.status == .active)
         try await rig.waitForCreates(1)
+        #expect(rig.manager.status == .active)
 
         rig.settings.functionKeyPassthrough = false
         rig.manager.apply()
         #expect(rig.manager.status == .off)
+    }
+
+    @Test func aTapMacOSRefusesIsReportedAsMissingAccess() async throws {
+        let rig = try ManagerRig(trusted: true, installs: false)
+        rig.settings.functionKeyPassthrough = true
+        rig.manager.apply()
+        try await rig.waitForCreates(1)
+        for _ in 0..<100 where rig.manager.status != .needsAccessibility {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(rig.manager.status == .needsAccessibility)
     }
 
     @Test func withoutAccessibilityItSaysSoAndInstallsNothing() async throws {
@@ -181,7 +228,7 @@ private final class TapRig {
     init(frontmost: pid_t? = 4242) {
         let delivered = self.delivered
         let installer = FunctionKeyPassthroughTap.Installer(
-            create: { _, _, _, _, _, _ in nil }, enable: { _, _ in },
+            create: { _, _, _, _, _, _ in nil }, enable: { _, _ in }, isEnabled: { _ in true },
             deliver: { event, pid in delivered.withLock { $0.append(Delivery(event: event, pid: pid)) } })
         session = FunctionKeyPassthroughTap.Session(installer: installer)
         session.setFrontmost(frontmost)
@@ -195,18 +242,20 @@ private final class ManagerRig {
     let creates = Box(0)
     let manager: FunctionKeyPassthrough
 
-    init(trusted: Bool) throws {
+    init(trusted: Bool, installs: Bool = false) throws {
         scratch = try ScratchDefaults("function-keys")
         settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
         let creates = self.creates
         let installer = FunctionKeyPassthroughTap.Installer(
             create: { _, _, _, _, _, _ in
                 creates.withLock { $0 += 1 }
-                return nil
+                // A plain mach port stands in for a tap: a run loop can serve it without any grant.
+                return installs ? CFMachPortCreate(kCFAllocatorDefault, { _, _, _, _ in }, nil, nil) : nil
             },
-            enable: { _, _ in }, deliver: { _, _ in })
+            enable: { _, _ in }, isEnabled: { _ in true }, deliver: { _, _ in })
         manager = FunctionKeyPassthrough(
             settings: settings, tap: FunctionKeyPassthroughTap(installer: installer), isTrusted: { trusted })
+        manager.start()
     }
 
     func waitForCreates(_ count: Int) async throws {

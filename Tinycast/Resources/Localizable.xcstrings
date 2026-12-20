@@ -120390,6 +120390,58 @@
         }
       }
     },
+    "Shortcuts that use a modifier with F1 to F10, such as ⌘F5 for VoiceOver, stop working." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehle mit einer Sondertaste und F1 bis F10, etwa ⌘F5 für VoiceOver, funktionieren nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos que usan un modificador con F1 a F10, como ⌘F5 para VoiceOver, dejan de funcionar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les raccourcis qui associent un modificateur à F1 à F10, comme ⌘F5 pour VoiceOver, ne fonctionnent plus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘F5（VoiceOver）など、修飾キーと F1〜F10 を組み合わせたショートカットは使えなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VoiceOver용 ⌘F5처럼 보조 키와 F1~F10을 함께 쓰는 단축키는 작동하지 않습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atalhos que usam um modificador com F1 a F10, como ⌘F5 para o VoiceOver, deixam de funcionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сочетания с модификатором и F1–F10, например ⌘F5 для VoiceOver, перестают работать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用修饰键加 F1 至 F10 的快捷键（例如用于 VoiceOver 的 ⌘F5）将无法使用。"
+          }
+        }
+      }
+    },
     "Shortcuts with missing targets: %lld" : {
       "localizations" : {
         "de" : {

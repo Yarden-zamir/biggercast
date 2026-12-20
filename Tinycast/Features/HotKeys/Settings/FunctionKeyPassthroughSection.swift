@@ -32,6 +32,8 @@ struct FunctionKeyPassthroughSection: View {
             }
         } header: {
             SettingsSectionHeader(.keyRemappingFunctionKeys)
+        } footer: {
+            Text("Shortcuts that use a modifier with F1 to F10, such as ⌘F5 for VoiceOver, stop working.")
         }
     }
 }

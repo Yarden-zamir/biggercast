@@ -473,6 +473,7 @@ final class AppCore {
             hyperKey.onProblem = { [weak self] in self?.showMessage($0, tone: .danger) }
             keyRemaps.hyperKeySources = { [weak self] in self?.hyperKeySources ?? [] }
             keyRemaps.healthTicker = healthTicker
+            functionKeys.healthTicker = healthTicker
             hyperKey.onRemapChange = { [weak self] in self?.keyRemaps.hyperKeyChanged() }
             hyperKey.start()
             keyRemaps.start()
@@ -728,8 +729,8 @@ final class AppCore {
         emojiIndex.stop()
         // HID remaps are the teardown that outlives the process; key remaps go before Hyper's.
         keyRemaps.prepareForTermination()
-        functionKeys.prepareForTermination()
         hyperKey.prepareForTermination()
+        functionKeys.prepareForTermination()
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
         inputSourceSwitcher.endSession()

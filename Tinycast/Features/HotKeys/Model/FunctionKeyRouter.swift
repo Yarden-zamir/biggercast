@@ -11,8 +11,8 @@ struct FunctionKeyRouter: Sendable {
         case deliver(CGEventFlags)
     }
 
-    private enum Route: Sendable {
-        case shortcut, plain
+    enum Route: Sendable {
+        case pass, shortcut, plain
     }
 
     static let keyCodes: Set<Int64> = Set(
@@ -20,30 +20,42 @@ struct FunctionKeyRouter: Sendable {
 
     static let modifiers: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
 
-    /// The left and right device bits (`NX_DEVICE…KEYMASK`) that ride along with the four modifiers.
+    /// Left and right device bits (`NX_DEVICE…KEYMASK`) that come with the four modifiers.
     private static let deviceModifierBits: UInt64 = 0x207F
 
-    /// The key's release follows its press, even when a modifier was let go first.
+    /// Chords that count as Hyper: all four, plus ⌃⌥⌘ when the Hyper Key leaves out Shift.
+    var hyperChords: Set<UInt64> = [modifiers.rawValue]
+
+    /// Decided once per press, so its repeats and release go the same way whatever changes mid-hold.
     private var held: [Int64: Route] = [:]
 
     static func withoutModifiers(_ flags: CGEventFlags) -> CGEventFlags {
         CGEventFlags(rawValue: flags.rawValue & ~(modifiers.rawValue | deviceModifierBits))
     }
 
-    mutating func route(keyDown: Bool, keyCode: Int64, flags: CGEventFlags) -> Action {
+    mutating func route(
+        keyDown: Bool, isRepeat: Bool = false, keyCode: Int64, flags: CGEventFlags
+    )
+        -> Action
+    {
         guard Self.keyCodes.contains(keyCode) else { return .pass }
-        if !keyDown, let route = held.removeValue(forKey: keyCode) { return action(for: route, flags) }
-        let pressed = flags.intersection(Self.modifiers)
-        let route: Route? =
-            pressed.isEmpty ? nil : pressed == Self.modifiers ? .shortcut : .plain
-        if keyDown { held[keyCode] = route }
-        return route.map { action(for: $0, flags) } ?? .pass
+        let route: Route
+        if keyDown {
+            route = isRepeat ? held[keyCode] ?? decide(flags) : decide(flags)
+            held[keyCode] = route
+        } else {
+            route = held.removeValue(forKey: keyCode) ?? decide(flags)
+        }
+        switch route {
+        case .pass: return .pass
+        case .shortcut: return .rewrite(Self.withoutModifiers(flags))
+        case .plain: return .deliver(Self.withoutModifiers(flags))
+        }
     }
 
-    private func action(for route: Route, _ flags: CGEventFlags) -> Action {
-        switch route {
-        case .shortcut: .rewrite(Self.withoutModifiers(flags))
-        case .plain: .deliver(Self.withoutModifiers(flags))
-        }
+    private func decide(_ flags: CGEventFlags) -> Route {
+        let pressed = flags.intersection(Self.modifiers)
+        if pressed.isEmpty { return .pass }
+        return hyperChords.contains(pressed.rawValue) ? .shortcut : .plain
     }
 }
