@@ -73,9 +73,8 @@ final class AppCore {
     @ObservationIgnored private lazy var gitHubExtensionUpdates = ExtensionGitHubUpdateSchedule(
         settings: settings,
         hooks: .init(
-            check: { [weak self] in await self?.extensions.checkGitHubUpdates() ?? [] },
-            lastCheck: { [weak self] in self?.extensions.gitHubLastScheduledCheck },
-            recordCheck: { [weak self] in self?.extensions.recordScheduledGitHubCheck(at: $0) },
+            check: { [weak self] in await self?.extensions.checkGitHubUpdates() ?? .init() },
+            lastAnsweredCheck: { [weak self] in self?.extensions.gitHubLastAnsweredCheck },
             announce: { [weak self] in self?.announceGitHubExtensionUpdates($0) }))
     let chatHistory: ChatHistoryStore
     let aiChats: AIChatSurfacesState

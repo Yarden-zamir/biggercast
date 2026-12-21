@@ -40,8 +40,12 @@ struct ExtensionStoreClient: Sendable {
 
     /// One recursive tree, then raw blobs: `contents` costs an API call per directory, and the
     /// anonymous budget is 60 an hour — an extension with 17 of them used to spend a third of it.
-    func downloadFolder(_ source: ExtensionGitHubSource, to destination: URL) async throws {
-        guard let url = source.treeURL(sha: try await treeSHA(of: source), recursive: true) else {
+    func downloadFolder(
+        _ source: ExtensionGitHubSource, at commit: String? = nil, to destination: URL
+    ) async throws {
+        let fetched = commit.map(source.pinned) ?? source
+        guard let url = fetched.treeURL(sha: try await treeSHA(of: fetched, naming: source), recursive: true)
+        else {
             throw ExtensionStoreError.malformedResponse
         }
         let tree = try ExtensionGitHubSource.parseTree(try await get(url))
@@ -55,7 +59,7 @@ struct ExtensionStoreClient: Sendable {
         for entry in tree.tree where entry.isFile {
             let components = entry.path.split(separator: "/").map(String.init)
             guard !components.contains(where: Self.skippedDirectories.contains),
-                let raw = source.rawURL(for: entry.path)
+                let raw = fetched.rawURL(for: entry.path)
             else { continue }
             let target = components.reduce(destination) { $0.appendingPathComponent($1) }
             try fileManager.createDirectory(
@@ -85,7 +89,9 @@ struct ExtensionStoreClient: Sendable {
     }
 
     /// Walks a path to the tree it names: the trees API takes a sha, and a ref only for the root.
-    private func treeSHA(of source: ExtensionGitHubSource) async throws -> String {
+    private func treeSHA(
+        of source: ExtensionGitHubSource, naming named: ExtensionGitHubSource
+    ) async throws -> String {
         var sha = source.ref
         for segment in source.path.split(separator: "/").map(String.init) {
             guard let url = source.treeURL(sha: sha) else {
@@ -98,8 +104,8 @@ struct ExtensionStoreClient: Sendable {
                 throw ExtensionStoreError.rejected(
                     String(
                         localized: """
-                            \(source.owner)/\(source.repository) has no \(source.path) folder at \
-                            \(source.ref).
+                            \(named.owner)/\(named.repository) has no \(named.path) folder at \
+                            \(named.ref).
                             """))
             }
             sha = next

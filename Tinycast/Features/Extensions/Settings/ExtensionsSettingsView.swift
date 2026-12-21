@@ -190,7 +190,7 @@ struct ExtensionsSettingsView: View {
                     Button("Check Now") {
                         isCheckingForUpdates = true
                         Task {
-                            await library.checkForUpdates()
+                            await library.checkForUpdates(now: true)
                             isCheckingForUpdates = false
                         }
                     }

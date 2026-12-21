@@ -1,17 +1,19 @@
 import Foundation
 
-/// The opt-in daily check for GitHub extension updates. See docs/features/extensions.md#updates.
+/// The opt-in daily GitHub extension check. See docs/features/extensions.md#github-installs.
 @MainActor
 final class ExtensionGitHubUpdateSchedule {
     static let interval: TimeInterval = 24 * 60 * 60
     /// Never in the login rush, whatever the last check's age.
     static let startupDelay: TimeInterval = 60
+    /// A check nobody answered, such as one right after wake before Wi-Fi is back, tries again soon.
+    static let retryInterval: TimeInterval = 60 * 60
 
-    /// Checks, then returns what is newly behind; an empty set announces nothing.
     struct Hooks {
-        var check: @MainActor () async -> Set<String>
-        var lastCheck: @MainActor () -> Date?
-        var recordCheck: @MainActor (Date) -> Void
+        /// Checks, saying whether GitHub answered and which updates are new to announce.
+        var check: @MainActor () async -> ExtensionManager.GitHubCheckOutcome
+        /// The last check GitHub answered, from any source: opening Settings counts too.
+        var lastAnsweredCheck: @MainActor () -> Date?
         var announce: @MainActor (Set<String>) -> Void
     }
 
@@ -64,17 +66,18 @@ final class ExtensionGitHubUpdateSchedule {
     }
 
     private func run() async {
+        var retryAt: Date?
         while !Task.isCancelled {
-            let due = Self.nextCheck(after: hooks.lastCheck(), now: now())
+            let due = retryAt ?? Self.nextCheck(after: hooks.lastAnsweredCheck(), now: now())
             let delay = due.timeIntervalSince(now())
             if delay > 0 {
                 do { try await wait(delay) } catch { return }
             }
             guard !Task.isCancelled else { return }
-            let found = await hooks.check()
+            let outcome = await hooks.check()
             guard !Task.isCancelled else { return }
-            hooks.recordCheck(now())
-            if !found.isEmpty { hooks.announce(found) }
+            retryAt = outcome.answered ? nil : now().addingTimeInterval(Self.retryInterval)
+            if !outcome.unannounced.isEmpty { hooks.announce(outcome.unannounced) }
         }
     }
 

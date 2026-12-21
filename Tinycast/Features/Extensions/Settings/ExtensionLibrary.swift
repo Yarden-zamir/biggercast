@@ -4,6 +4,8 @@ import Foundation
 enum ExtensionCall: Codable, Sendable {
     case refresh
     case checkForUpdates
+    /// Check Now: asks GitHub even when it answered moments ago.
+    case checkForUpdatesNow
     case installFolder(URL)
     case importFromRaycast([URL])
     case update([String])
@@ -58,8 +60,8 @@ final class ExtensionLibrary {
         await rescan()
     }
 
-    func checkForUpdates() async {
-        _ = await mainApp.call(.checkForUpdates)
+    func checkForUpdates(now: Bool = false) async {
+        _ = await mainApp.call(now ? .checkForUpdatesNow : .checkForUpdates)
     }
 
     func install(from source: URL) async throws {

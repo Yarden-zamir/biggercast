@@ -10,31 +10,49 @@ struct GitHubExtensionUpdateTests {
     nonisolated static let folder = ExtensionGitHubSource(
         "https://github.com/acme/widgets/tree/release/extensions/clock")!
 
+    private static func store(in directory: ScratchDirectory) -> ExtensionGitHubInstallStore {
+        ExtensionGitHubInstallStore(fileURL: directory.url.appending(path: "extension-github-installs.json"))
+    }
+
     // MARK: Source parameters
 
     @Test func theSourceParametersSurviveARelaunch() throws {
         let directory = try ScratchDirectory("github-installs")
-        let file = directory.url.appending(path: "extension-github-installs.json")
-        ExtensionGitHubInstallStore(fileURL: file).record(Self.folder, commitSHA: "aaa", for: "clock")
+        Self.store(in: directory).record(Self.folder, commitSHA: "aaa", etag: "\"e0\"", for: "clock")
 
-        let reopened = ExtensionGitHubInstallStore(fileURL: file)
+        let reopened = Self.store(in: directory)
         let entry = try #require(reopened.entries["clock"])
         #expect(entry.source == Self.folder)
         #expect(entry.source.owner == "acme" && entry.source.repository == "widgets")
         #expect(entry.source.ref == "release" && entry.source.path == "extensions/clock")
-        #expect(entry.installedSHA == "aaa")
+        #expect(entry.installedSHA == "aaa" && entry.etag == "\"e0\"")
 
         reopened.forget("clock")
-        #expect(ExtensionGitHubInstallStore(fileURL: file).entries.isEmpty)
+        #expect(Self.store(in: directory).entries.isEmpty)
     }
 
     @Test func gitHubTrackingStaysOutOfTheStoreVersionsThatICloudSyncReads() throws {
         let directory = try ScratchDirectory("github-installs")
-        let storeFile = directory.url.appending(path: "extension-versions.json")
-        let gitHubFile = directory.url.appending(path: "extension-github-installs.json")
-        ExtensionGitHubInstallStore(fileURL: gitHubFile).record(Self.root, commitSHA: "aaa", for: "widgets")
-        #expect(ExtensionVersionStore(fileURL: storeFile).tracked.isEmpty)
+        Self.store(in: directory).record(Self.root, commitSHA: "aaa", etag: nil, for: "widgets")
+        let versions = ExtensionVersionStore(
+            fileURL: directory.url.appending(path: "extension-versions.json"))
+        #expect(versions.tracked.isEmpty)
         #expect(ExtensionCatalog.gitHubInstallsFile() != ExtensionCatalog.storeVersionsFile())
+    }
+
+    @Test func reinstallingStartsFreshSoNoOldETagOrAnnouncementLingers() throws {
+        let directory = try ScratchDirectory("github-installs")
+        let store = Self.store(in: directory)
+        store.record(Self.folder, commitSHA: "aaa", etag: "\"old\"", for: "clock")
+        let asked = try #require(store.entries["clock"])
+        store.apply(.latest(sha: "bbb", etag: "\"new\""), for: "clock", askedAbout: asked)
+        _ = store.takeUnannounced(among: ["clock"])
+
+        store.record(Self.folder, commitSHA: "bbb", etag: "\"install\"", for: "clock")
+        let entry = try #require(store.entries["clock"])
+        #expect(
+            entry == .init(source: Self.folder, installedSHA: "bbb", latestSHA: "bbb", etag: "\"install\""))
+        #expect(entry.announcedSHA == nil)
     }
 
     // MARK: The commit asked about
@@ -58,6 +76,30 @@ struct GitHubExtensionUpdateTests {
         #expect(
             pinned.rawURL(for: "package.json")?.absoluteString
                 == "https://raw.githubusercontent.com/acme/widgets/0123abc/extensions/clock/package.json")
+    }
+
+    /// The installer asks for the folder's newest commit first, then fetches that commit's tree.
+    @Test func anInstallIsPinnedToTheCommitItAskedForAndNamesTheUsersRefOnFailure() async throws {
+        let fixture = GitHubFixture { request in
+            if request.url?.absoluteString.contains("/commits?") == true {
+                return .init(
+                    status: 200, headers: ["ETag": "\"e9\""], body: Data(#"[{"sha":"c0ffee"}]"#.utf8))
+            }
+            // The root tree has no `extensions` folder, so the walk to the path stops here.
+            return .init(status: 200, headers: [:], body: Data(#"{"tree":[]}"#.utf8))
+        }
+        let installer = ExtensionInstaller(client: fixture.client)
+        var message = ""
+        do {
+            _ = try await installer.install(Self.folder, onProgress: { _ in })
+        } catch {
+            message = error.localizedDescription
+        }
+        let urls = fixture.requests.compactMap(\.url?.absoluteString)
+        #expect(urls.first?.contains("/commits?") == true)
+        #expect(urls.dropFirst().first?.hasSuffix("/git/trees/c0ffee") == true)
+        #expect(message.contains("at release"))
+        #expect(!message.contains("c0ffee"))
     }
 
     // MARK: What GitHub said
@@ -85,7 +127,7 @@ struct GitHubExtensionUpdateTests {
         #expect(check == expected)
     }
 
-    @Test func aNewerCommitIsAnUpdateAndAnOlderAnswerNeverInventsOne() {
+    @Test func aNewerCommitIsAnUpdateAndAQuietAnswerNeverInventsOne() {
         var entry = ExtensionGitHubInstallStore.Entry(
             source: Self.folder, installedSHA: "aaa", latestSHA: "aaa", etag: "\"e0\"")
         for quiet in [ExtensionGitHubSource.CommitCheck.unchanged, .rateLimited, .failed] {
@@ -108,39 +150,70 @@ struct GitHubExtensionUpdateTests {
         #expect(!entry.isBehind)
     }
 
+    @Test func anAnswerAboutAReplacedInstallIsDropped() throws {
+        let directory = try ScratchDirectory("github-installs")
+        let store = Self.store(in: directory)
+        let main = try #require(ExtensionGitHubSource("acme/widgets/tree/main/extensions/clock"))
+        store.record(main, commitSHA: "aaa", etag: nil, for: "clock")
+        let asked = try #require(store.entries["clock"])
+        store.record(Self.folder, commitSHA: "rrr", etag: nil, for: "clock")
+        store.apply(.latest(sha: "mmm", etag: "\"main\""), for: "clock", askedAbout: asked)
+        let entry = try #require(store.entries["clock"])
+        #expect(entry.source == Self.folder && entry.latestSHA == "rrr" && !entry.isBehind)
+    }
+
+    @Test func eachNewerCommitIsAnnouncedOnceEvenAcrossARelaunch() throws {
+        let directory = try ScratchDirectory("github-installs")
+        let store = Self.store(in: directory)
+        store.record(Self.folder, commitSHA: "aaa", etag: nil, for: "clock")
+        var asked = try #require(store.entries["clock"])
+        store.apply(.latest(sha: "bbb", etag: nil), for: "clock", askedAbout: asked)
+        #expect(store.takeUnannounced(among: ["clock"]) == ["clock"])
+        #expect(store.takeUnannounced(among: ["clock"]).isEmpty)
+
+        let relaunched = Self.store(in: directory)
+        asked = try #require(relaunched.entries["clock"])
+        relaunched.apply(.unchanged, for: "clock", askedAbout: asked)
+        #expect(relaunched.takeUnannounced(among: ["clock"]).isEmpty)
+
+        relaunched.apply(.latest(sha: "ccc", etag: nil), for: "clock", askedAbout: asked)
+        #expect(relaunched.takeUnannounced(among: ["clock"]) == ["clock"])
+        #expect(relaunched.takeUnannounced(among: []).isEmpty)
+    }
+
     // MARK: The request
 
     @Test func aCheckSendsItsETagAndReadsA304AsNoChange() async throws {
-        let fixture = GitHubFixture(.init(status: 304, headers: [:], body: Data()))
+        let fixture = GitHubFixture { _ in .init(status: 304, headers: [:], body: Data()) }
         let check = await fixture.client.latestCommit(of: Self.folder, etag: "\"e1\"")
         #expect(check == .unchanged)
-        let request = try #require(fixture.lastRequest)
+        let request = try #require(fixture.requests.last)
         #expect(request.value(forHTTPHeaderField: "If-None-Match") == "\"e1\"")
         #expect(request.value(forHTTPHeaderField: "User-Agent") == "Tinycast")
         #expect(request.url?.query()?.contains("path=extensions/clock") == true)
     }
 
     @Test func aCheckReadsTheNewestCommitAndItsETag() async {
-        let fixture = GitHubFixture(
-            .init(status: 200, headers: ["ETag": "\"e2\""], body: Data(#"[{"sha":"ddd"}]"#.utf8)))
+        let fixture = GitHubFixture { _ in
+            .init(status: 200, headers: ["ETag": "\"e2\""], body: Data(#"[{"sha":"ddd"}]"#.utf8))
+        }
         let check = await fixture.client.latestCommit(of: Self.root, etag: nil)
         #expect(check == .latest(sha: "ddd", etag: "\"e2\""))
-        #expect(fixture.lastRequest?.value(forHTTPHeaderField: "If-None-Match") == nil)
+        #expect(fixture.requests.last?.value(forHTTPHeaderField: "If-None-Match") == nil)
     }
 
     @Test func anExhaustedBudgetIsRateLimitedNotAnError() async {
-        let fixture = GitHubFixture(
+        let fixture = GitHubFixture { _ in
             .init(
                 status: 403, headers: ["X-RateLimit-Remaining": "0"],
-                body: Data(#"{"message":"API rate limit exceeded"}"#.utf8)))
-        let check = await fixture.client.latestCommit(of: Self.root, etag: nil)
-        #expect(check == .rateLimited)
+                body: Data(#"{"message":"API rate limit exceeded"}"#.utf8))
+        }
+        #expect(await fixture.client.latestCommit(of: Self.root, etag: nil) == .rateLimited)
     }
 
     @Test func aNetworkFailureIsQuiet() async {
-        let fixture = GitHubFixture(nil)
-        let check = await fixture.client.latestCommit(of: Self.root, etag: nil)
-        #expect(check == .failed)
+        let fixture = GitHubFixture { _ in nil }
+        #expect(await fixture.client.latestCommit(of: Self.root, etag: nil) == .failed)
     }
 
     // MARK: The daily check
@@ -159,32 +232,42 @@ struct GitHubExtensionUpdateTests {
                 == now.addingTimeInterval(day - 3600))
     }
 
-    @Test func theDailyCheckRunsOnlyWhileItsSwitchIsOnAndAnnouncesWhatItFinds() async throws {
-        let rig = try ScheduleRig()
-        rig.schedule.apply()
+    @Test func theSwitchStartsTheCheckWhichWaitsOutTheStartupDelayAndAnnounces() async throws {
+        let rig = try ScheduleRig(outcomes: [.init(answered: true, unannounced: ["clock"])])
+        rig.schedule.start()
         #expect(!rig.schedule.isRunning)
 
         rig.settings.extensionsEnabled = true
         rig.settings.extensionsCheckGitHubUpdates = true
-        rig.schedule.apply()
-        #expect(rig.schedule.isRunning)
         try await rig.waitFor { rig.announced == [["clock"]] }
-        #expect(rig.checks >= 1)
-        #expect(rig.recorded != nil)
+        #expect(rig.schedule.isRunning)
+        #expect(rig.waits.first == ExtensionGitHubUpdateSchedule.startupDelay)
 
         rig.settings.extensionsCheckGitHubUpdates = false
-        rig.schedule.apply()
-        #expect(!rig.schedule.isRunning)
-        let checks = rig.checks
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(rig.checks == checks)
+        try await rig.waitFor { !rig.schedule.isRunning }
+        rig.schedule.stop()
     }
 
-    @Test func turningExtensionsOffStopsTheDailyCheck() throws {
-        let rig = try ScheduleRig()
+    @Test func aCheckNobodyAnsweredRetriesInAnHourAndAnnouncesNothing() async throws {
+        let rig = try ScheduleRig(outcomes: [.init(answered: false)])
+        rig.settings.extensionsEnabled = true
         rig.settings.extensionsCheckGitHubUpdates = true
         rig.schedule.apply()
-        #expect(!rig.schedule.isRunning)
+        try await rig.waitFor { rig.waits.count == 2 }
+        #expect(rig.waits.dropFirst().first == ExtensionGitHubUpdateSchedule.retryInterval)
+        #expect(rig.announced.isEmpty)
+        rig.schedule.stop()
+    }
+
+    @Test func turningExtensionsOffStopsACheckInProgress() async throws {
+        let rig = try ScheduleRig(outcomes: [])
+        rig.settings.extensionsEnabled = true
+        rig.settings.extensionsCheckGitHubUpdates = true
+        rig.schedule.start()
+        #expect(rig.schedule.isRunning)
+        rig.settings.extensionsEnabled = false
+        try await rig.waitFor { !rig.schedule.isRunning }
+        rig.schedule.stop()
     }
 
     // MARK: Updating keeps what the user set
@@ -203,7 +286,7 @@ struct GitHubExtensionUpdateTests {
         let command = try String(contentsOf: installed.directory.appending(path: "main.js"), encoding: .utf8)
         #expect(command == "2")
         #expect(storage.preference(extension: "clock", key: "city") == .string("Tel Aviv"))
-        // A shortcut is keyed by the launcher entry id, which an update leaves as it was.
+        // Shortcuts and the icon are keyed by the manifest name, which an update keeps.
         #expect(installed.manifest.name == "clock")
     }
 
@@ -217,36 +300,41 @@ struct GitHubExtensionUpdateTests {
     }
 }
 
+/// Hands out the outcomes in order, then waits forever, so a suite sees each step of the loop.
 @MainActor
 private final class ScheduleRig {
     let scratch: ScratchDefaults
     let settings: AppSettings
-    private(set) var checks = 0
-    private(set) var recorded: Date?
+    private(set) var waits: [TimeInterval] = []
     private(set) var announced: [Set<String>] = []
     private(set) var schedule: ExtensionGitHubUpdateSchedule!
+    private var outcomes: [ExtensionManager.GitHubCheckOutcome]
 
-    init() throws {
+    init(outcomes: [ExtensionManager.GitHubCheckOutcome]) throws {
+        self.outcomes = outcomes
         scratch = try ScratchDefaults("github-schedule")
         settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
-        // The first check is due at once; after it, a wait that never ends holds the loop still.
+        let fixedNow = Date(timeIntervalSinceReferenceDate: 1_000_000)
         schedule = ExtensionGitHubUpdateSchedule(
             settings: settings,
             hooks: .init(
                 check: { [weak self] in
-                    self?.checks += 1
-                    return self?.checks == 1 ? ["clock"] : []
+                    guard let self, !self.outcomes.isEmpty else { return .init() }
+                    return self.outcomes.removeFirst()
                 },
-                lastCheck: { [weak self] in self?.recorded },
-                recordCheck: { [weak self] in self?.recorded = $0 },
+                lastAnsweredCheck: { nil },
                 announce: { [weak self] in self?.announced.append($0) }),
-            wait: { [weak self] _ in
-                if self?.checks ?? 0 > 0 { try await Task.sleep(for: .seconds(3600)) }
+            now: { fixedNow },
+            wait: { [weak self] delay in
+                guard let self else { return }
+                self.waits.append(delay)
+                // The first wait passes; later ones hold the loop still for the suite to look.
+                if self.waits.count > 1 { try await Task.sleep(for: .seconds(3600)) }
             })
     }
 
     func waitFor(_ condition: () -> Bool) async throws {
-        for _ in 0..<200 where !condition() {
+        for _ in 0..<300 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(condition())
@@ -261,10 +349,12 @@ private struct GitHubFixture {
         let body: Data
     }
 
+    typealias Responder = @Sendable (URLRequest) -> Answer?
+
     /// One slot per fixture, found by the header its session adds, so parallel tests never collide.
     struct Slot: Sendable {
-        var answer: Answer?
-        var lastRequest: URLRequest?
+        let respond: Responder
+        var requests: [URLRequest] = []
     }
 
     static let slots = Mutex<[String: Slot]>([:])
@@ -273,17 +363,17 @@ private struct GitHubFixture {
     let id: String
     let client: ExtensionStoreClient
 
-    init(_ answer: Answer?) {
+    init(_ respond: @escaping Responder) {
         let id = UUID().uuidString
         self.id = id
-        Self.slots.withLock { $0[id] = Slot(answer: answer) }
+        Self.slots.withLock { $0[id] = Slot(respond: respond) }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [GitHubProtocol.self]
         configuration.httpAdditionalHeaders = [Self.header: id]
         client = ExtensionStoreClient(session: URLSession(configuration: configuration))
     }
 
-    var lastRequest: URLRequest? { Self.slots.withLock { $0[id]?.lastRequest } }
+    var requests: [URLRequest] { Self.slots.withLock { $0[id]?.requests ?? [] } }
 }
 
 private final class GitHubProtocol: URLProtocol {
@@ -292,11 +382,11 @@ private final class GitHubProtocol: URLProtocol {
 
     override func startLoading() {
         let id = request.value(forHTTPHeaderField: GitHubFixture.header) ?? ""
-        let answer = GitHubFixture.slots.withLock { slots -> GitHubFixture.Answer? in
-            slots[id]?.lastRequest = request
-            return slots[id]?.answer
+        let respond = GitHubFixture.slots.withLock { slots -> GitHubFixture.Responder? in
+            slots[id]?.requests.append(request)
+            return slots[id]?.respond
         }
-        guard let answer, let url = request.url,
+        guard let answer = respond?(request), let url = request.url,
             let response = HTTPURLResponse(
                 url: url, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: answer.headers)
         else {

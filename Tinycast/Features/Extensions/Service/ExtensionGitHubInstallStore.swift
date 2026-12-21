@@ -10,11 +10,15 @@ final class ExtensionGitHubInstallStore {
         /// The newest commit GitHub reported for the folder, kept so a 304 still knows the answer.
         var latestSHA: String?
         var etag: String?
+        /// The latest commit already announced, so a relaunch never announces it twice.
+        var announcedSHA: String?
 
         var isBehind: Bool {
             guard let installedSHA, let latestSHA else { return false }
             return installedSHA != latestSHA
         }
+
+        var needsAnnouncing: Bool { isBehind && announcedSHA != latestSHA }
 
         /// A failed or rate-limited check changes nothing, so a flaky network never invents an update.
         mutating func apply(_ check: ExtensionGitHubSource.CommitCheck) {
@@ -23,11 +27,17 @@ final class ExtensionGitHubInstallStore {
             self.etag = etag
             if installedSHA == nil { installedSHA = sha }
         }
+
+        /// The same install it was asked about, so an answer about a replaced one is dropped.
+        func isSameInstall(as other: Entry) -> Bool {
+            source == other.source && installedSHA == other.installedSHA
+        }
     }
 
     private struct File: Codable, Equatable {
         var entries: [String: Entry] = [:]
-        var lastScheduledCheck: Date?
+        /// The last check GitHub answered (200 or 304); a failed one leaves it.
+        var lastAnsweredCheck: Date?
     }
 
     private let fileURL: URL
@@ -42,22 +52,41 @@ final class ExtensionGitHubInstallStore {
 
     var entries: [String: Entry] { file.entries }
 
-    var lastScheduledCheck: Date? { file.lastScheduledCheck }
+    var lastAnsweredCheck: Date? { file.lastAnsweredCheck }
 
-    func record(_ source: ExtensionGitHubSource, commitSHA: String?, for name: String) {
-        update { $0.entries[name] = Entry(source: source, installedSHA: commitSHA, latestSHA: commitSHA) }
+    func record(_ source: ExtensionGitHubSource, commitSHA: String?, etag: String?, for name: String) {
+        update {
+            $0.entries[name] = Entry(
+                source: source, installedSHA: commitSHA, latestSHA: commitSHA, etag: etag)
+        }
     }
 
     func forget(_ name: String) {
         update { $0.entries[name] = nil }
     }
 
-    func apply(_ check: ExtensionGitHubSource.CommitCheck, for name: String) {
-        update { $0.entries[name]?.apply(check) }
+    /// Applied only while `name` is still the install the request was made for.
+    func apply(_ check: ExtensionGitHubSource.CommitCheck, for name: String, askedAbout asked: Entry) {
+        update { file in
+            guard let current = file.entries[name], current.isSameInstall(as: asked) else { return }
+            file.entries[name]?.apply(check)
+        }
     }
 
-    func recordScheduledCheck(at date: Date) {
-        update { $0.lastScheduledCheck = date }
+    /// Returns the names newly behind, marking them so the same commit is never announced again.
+    func takeUnannounced(among names: Set<String>) -> Set<String> {
+        var taken: Set<String> = []
+        update { file in
+            for (name, entry) in file.entries where names.contains(name) && entry.needsAnnouncing {
+                file.entries[name]?.announcedSHA = entry.latestSHA
+                taken.insert(name)
+            }
+        }
+        return taken
+    }
+
+    func recordAnsweredCheck(at date: Date) {
+        update { $0.lastAnsweredCheck = date }
     }
 
     private func update(_ body: (inout File) -> Void) {

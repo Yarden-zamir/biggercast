@@ -270,7 +270,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         let result = try await installer.install(source, onProgress: onProgress)
         let name = result.installed.manifest.name
         untrack(name)
-        gitHubInstalls.record(source, commitSHA: result.commitSHA, for: name)
+        gitHubInstalls.record(source, commitSHA: result.commitSHA, etag: result.etag, for: name)
         return result.installed
     }
 
@@ -297,10 +297,12 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
 
     // MARK: - Updates
 
-    /// Asked when Settings opens; a lookup that fails is skipped rather than reported.
-    func checkForUpdates() async {
+    /// Asked when Settings opens and on Check Now; a lookup that fails is skipped, not reported.
+    func checkForUpdates(force: Bool = false) async {
         guard isEnabled else { return }
-        await checkGitHubUpdates()
+        let recent = gitHubInstalls.lastAnsweredCheck.map { Date().timeIntervalSince($0) < 600 } ?? false
+        // Each anonymous request counts against 60 an hour, so reopening the pane needn't spend more.
+        if force || !recent { await checkGitHubUpdates() }
         let tracked = storeVersions.tracked
         let lookups = installed.map(\.manifest).filter { tracked.contains($0.name) }
         let client = ExtensionStoreClient()
@@ -320,34 +322,44 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
             storeVersions.reconcile(with: latest).map { ($0.name, $0) }, uniquingKeysWith: { $1 })
     }
 
-    /// Newly found updates, for the scheduled check to announce; a 304 or a failure finds none.
+    struct GitHubCheckOutcome: Equatable, Sendable {
+        /// GitHub answered at least one request, so the day's check is done.
+        var answered = false
+        /// Behind at a commit not announced before, marked so a relaunch won't announce it again.
+        var unannounced: Set<String> = []
+    }
+
     @discardableResult
-    func checkGitHubUpdates() async -> Set<String> {
-        guard isEnabled else { return [] }
+    func checkGitHubUpdates() async -> GitHubCheckOutcome {
+        guard isEnabled else { return GitHubCheckOutcome() }
         let names = Set(installed.map(\.manifest.name))
         let tracked = gitHubInstalls.entries.filter { names.contains($0.key) }
+        guard !tracked.isEmpty else { return GitHubCheckOutcome(answered: true) }
         let client = ExtensionStoreClient()
-        let checks = await withTaskGroup(of: (String, ExtensionGitHubSource.CommitCheck).self) { group in
+        typealias Answer = (String, ExtensionGitHubInstallStore.Entry, ExtensionGitHubSource.CommitCheck)
+        let answers = await withTaskGroup(of: Answer.self) { group in
             for (name, entry) in tracked {
-                group.addTask { (name, await client.latestCommit(of: entry.source, etag: entry.etag)) }
+                group.addTask { (name, entry, await client.latestCommit(of: entry.source, etag: entry.etag)) }
             }
-            var checks: [(String, ExtensionGitHubSource.CommitCheck)] = []
-            for await check in group { checks.append(check) }
-            return checks
+            var answers: [Answer] = []
+            for await answer in group { answers.append(answer) }
+            return answers
         }
-        guard !Task.isCancelled else { return [] }
-        for (name, check) in checks { gitHubInstalls.apply(check, for: name) }
+        guard !Task.isCancelled else { return GitHubCheckOutcome() }
+        var outcome = GitHubCheckOutcome()
+        for (name, asked, check) in answers {
+            gitHubInstalls.apply(check, for: name, askedAbout: asked)
+            if case .latest = check { outcome.answered = true }
+            if check == .unchanged { outcome.answered = true }
+        }
+        if outcome.answered { gitHubInstalls.recordAnsweredCheck(at: Date()) }
         let behind = Set(gitHubInstalls.entries.filter { names.contains($0.key) && $0.value.isBehind }.keys)
-        let found = behind.subtracting(gitHubUpdates)
         if gitHubUpdates != behind { gitHubUpdates = behind }
-        return found
+        outcome.unannounced = gitHubInstalls.takeUnannounced(among: names)
+        return outcome
     }
 
-    var gitHubLastScheduledCheck: Date? { gitHubInstalls.lastScheduledCheck }
-
-    func recordScheduledGitHubCheck(at date: Date) {
-        gitHubInstalls.recordScheduledCheck(at: date)
-    }
+    var gitHubLastAnsweredCheck: Date? { gitHubInstalls.lastAnsweredCheck }
 
     /// One at a time, like an import; returns the titles that failed so the pane can name them.
     func update(
