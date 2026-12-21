@@ -613,7 +613,8 @@ existed has no entry: installing it from GitHub once more records it.
   doesn't answer, it downloads the ref as before and records no commit; the next answered check
   adopts the latest one rather than calling it an update.
 - **A check is one conditional request per extension.** It sends the last `ETag` as `If-None-Match`,
-  and GitHub doesn't count a 304 against the anonymous budget of 60 an hour. A commit other than the
+  so an unchanged folder answers 304 with no body. An anonymous 304 still counts against the budget of
+  60 an hour (measured), so a check costs one request per tracked extension. A commit other than the
   installed one is an update; a change elsewhere in the repository is not. A 304 keeps the last
   answer, and a rate limit or network failure changes nothing, so neither invents an update.
 - **Updating repeats the recorded install** with today's package manager settings, through the same

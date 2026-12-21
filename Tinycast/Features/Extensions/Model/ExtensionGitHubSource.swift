@@ -97,7 +97,7 @@ struct ExtensionGitHubSource: Codable, Hashable, Sendable {
     /// What one latest-commit request said, decided apart from the network so a suite can cover it.
     enum CommitCheck: Equatable, Sendable {
         case latest(sha: String, etag: String?)
-        /// 304 to `If-None-Match`: nothing new, and GitHub doesn't count it against the hourly budget.
+        /// 304 to `If-None-Match`: nothing new since the last answer, which therefore still stands.
         case unchanged
         case rateLimited
         case failed
