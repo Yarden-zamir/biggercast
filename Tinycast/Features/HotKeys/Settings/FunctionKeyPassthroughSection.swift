@@ -21,7 +21,12 @@ struct FunctionKeyPassthroughSection: View {
             if settings.functionKeyPassthrough, status == .needsAccessibility {
                 SettingsRow(
                     title: String(localized: "Status"),
-                    subtitle: String(localized: "Tinycast needs Accessibility access to read F1 to F10.")
+                    subtitle: String(
+                        localized: """
+                            Tinycast needs Accessibility access to read F1 to F10. If it is already turned on there, \
+                            remove Tinycast with − and add it again.
+                            """),
+                    subtitleLineLimit: 3
                 ) {
                     HStack(spacing: Theme.Spacing.sm) {
                         ColorDot(color: Theme.Colors.warning)

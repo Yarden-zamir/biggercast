@@ -139304,54 +139304,54 @@
         }
       }
     },
-    "Tinycast needs Accessibility access to read F1 to F10." : {
+    "Tinycast needs Accessibility access to read F1 to F10. If it is already turned on there, remove Tinycast with − and add it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast benötigt Zugriff auf die Bedienungshilfen, um F1 bis F10 zu lesen."
+            "value" : "Tinycast benötigt Zugriff auf die Bedienungshilfen, um F1 bis F10 zu lesen. Ist der Zugriff dort bereits aktiviert, entferne Tinycast mit − und füge es erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast necesita acceso de Accesibilidad para leer F1 a F10."
+            "value" : "Tinycast necesita acceso de Accesibilidad para leer F1 a F10. Si ya está activado ahí, quita Tinycast con − y vuelve a añadirlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast a besoin de l’accès Accessibilité pour lire F1 à F10."
+            "value" : "Tinycast a besoin de l’accès Accessibilité pour lire F1 à F10. S’il est déjà activé, retirez Tinycast avec − puis ajoutez-le à nouveau."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "F1〜F10 を読み取るには、Tinycast にアクセシビリティへのアクセスが必要です。"
+            "value" : "F1〜F10 を読み取るには、Tinycast にアクセシビリティへのアクセスが必要です。すでにオンになっている場合は、− で Tinycast を削除してから追加し直してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "F1~F10을 읽으려면 Tinycast에 손쉬운 사용 접근 권한이 필요합니다."
+            "value" : "F1~F10을 읽으려면 Tinycast에 손쉬운 사용 접근 권한이 필요합니다. 이미 켜져 있다면 −로 Tinycast를 제거한 뒤 다시 추가하세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Tinycast precisa de acesso de Acessibilidade para ler F1 a F10."
+            "value" : "O Tinycast precisa de acesso de Acessibilidade para ler F1 a F10. Se já estiver ativado, remova o Tinycast com − e adicione-o novamente."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast нужен доступ к Универсальному доступу, чтобы читать F1–F10."
+            "value" : "Tinycast нужен доступ к Универсальному доступу, чтобы читать F1–F10. Если доступ уже включён, удалите Tinycast кнопкой − и добавьте снова."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast 需要辅助功能权限才能读取 F1 至 F10。"
+            "value" : "Tinycast 需要辅助功能权限才能读取 F1 至 F10。如果已经打开，请用 − 移除 Tinycast 后再重新添加。"
           }
         }
       }

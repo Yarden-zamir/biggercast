@@ -114,8 +114,12 @@ apps, as zips so macOS never opens one. `--app-dir`, `--state-dir` and `--no-lau
 scratch folder, which is how `Scripts/fork/test-install.sh` tests it.
 
 Preferences, data and the bundle id stay the same, so an update keeps every setting. The first
-install over upstream's Developer ID build changes the signature, so macOS asks again for
-Accessibility, Input Monitoring and other grants. Keychain items ask once for access. Rolling back to
+install over upstream's Developer ID build changes the signature, and macOS does not ask again:
+System Settings keeps showing Tinycast turned on under Accessibility and Input Monitoring, but those
+rows still name upstream's signature, so Tinycast reads as not allowed. Once, select Tinycast in each
+list, remove it with −, and add it again (or `tccutil reset Accessibility com.abueammar.tinycast`, then
+grant it). The fork's designated requirement names only the bundle id and the certificate, so later
+fork updates keep the grants. Keychain items ask once for access. Rolling back to
 the upstream build brings back its signature, while that zip is still among the three kept.
 
 Updates are manual: run the installer again. No job checks for updates on any Mac.
