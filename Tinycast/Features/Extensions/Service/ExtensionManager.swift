@@ -18,6 +18,8 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     private(set) var installed: [InstalledExtension] = []
     /// The store's newer version of each installed extension that has one, keyed by manifest name.
     private(set) var updates: [String: ExtensionListing] = [:]
+    /// GitHub installs whose folder has a newer commit on their ref, keyed by manifest name.
+    private(set) var gitHubUpdates: Set<String> = []
     private(set) var updating: Set<String> = []
     private(set) var menuBars: ExtensionMenuBarManager?
     private(set) var state: ExtensionSessionState = .idle
@@ -42,6 +44,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     private let commandMetadata = ExtensionCommandMetadataStore(
         fileURL: ExtensionCatalog.commandMetadataFile())
     private let storeVersions = ExtensionVersionStore(fileURL: ExtensionCatalog.storeVersionsFile())
+    private let gitHubInstalls = ExtensionGitHubInstallStore(fileURL: ExtensionCatalog.gitHubInstallsFile())
     @ObservationIgnored private let runtime: ExtensionRuntime
     @ObservationIgnored private let bridge: ExtensionHostBridge
     @ObservationIgnored private weak var appIndex: AppIndex?
@@ -249,12 +252,26 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         additionalSearchPaths: [String],
         onProgress: @Sendable @escaping (ExtensionInstaller.Progress) -> Void
     ) async throws -> InstalledExtension {
-        let installer = ExtensionInstaller(
-            packageManager: packageManager, additionalSearchPaths: additionalSearchPaths)
-        let installed = try await installer.install(source, onProgress: onProgress)
-        untrack(installed.manifest.name)
+        let installed = try await installFromGitHub(
+            source, packageManager: packageManager, additionalSearchPaths: additionalSearchPaths,
+            onProgress: onProgress)
         await refresh()
         return installed
+    }
+
+    /// Records where it came from, so Update can repeat exactly this install later.
+    private func installFromGitHub(
+        _ source: ExtensionGitHubSource, packageManager: ExtensionPackageManager,
+        additionalSearchPaths: [String],
+        onProgress: @Sendable @escaping (ExtensionInstaller.Progress) -> Void
+    ) async throws -> InstalledExtension {
+        let installer = ExtensionInstaller(
+            packageManager: packageManager, additionalSearchPaths: additionalSearchPaths)
+        let result = try await installer.install(source, onProgress: onProgress)
+        let name = result.installed.manifest.name
+        untrack(name)
+        gitHubInstalls.record(source, commitSHA: result.commitSHA, for: name)
+        return result.installed
     }
 
     /// Refreshes once at the end, and returns what failed so the pane can name it.
@@ -266,6 +283,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         for (index, candidate) in candidates.enumerated() {
             do {
                 let name = try ExtensionCatalog.install(from: candidate.directory).manifest.name
+                forgetGitHub(name)
                 storeVersions.record(nil, for: name)
                 updates[name] = nil
             } catch {
@@ -282,6 +300,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     /// Asked when Settings opens; a lookup that fails is skipped rather than reported.
     func checkForUpdates() async {
         guard isEnabled else { return }
+        await checkGitHubUpdates()
         let tracked = storeVersions.tracked
         let lookups = installed.map(\.manifest).filter { tracked.contains($0.name) }
         let client = ExtensionStoreClient()
@@ -301,17 +320,58 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
             storeVersions.reconcile(with: latest).map { ($0.name, $0) }, uniquingKeysWith: { $1 })
     }
 
+    /// Newly found updates, for the scheduled check to announce; a 304 or a failure finds none.
+    @discardableResult
+    func checkGitHubUpdates() async -> Set<String> {
+        guard isEnabled else { return [] }
+        let names = Set(installed.map(\.manifest.name))
+        let tracked = gitHubInstalls.entries.filter { names.contains($0.key) }
+        let client = ExtensionStoreClient()
+        let checks = await withTaskGroup(of: (String, ExtensionGitHubSource.CommitCheck).self) { group in
+            for (name, entry) in tracked {
+                group.addTask { (name, await client.latestCommit(of: entry.source, etag: entry.etag)) }
+            }
+            var checks: [(String, ExtensionGitHubSource.CommitCheck)] = []
+            for await check in group { checks.append(check) }
+            return checks
+        }
+        guard !Task.isCancelled else { return [] }
+        for (name, check) in checks { gitHubInstalls.apply(check, for: name) }
+        let behind = Set(gitHubInstalls.entries.filter { names.contains($0.key) && $0.value.isBehind }.keys)
+        let found = behind.subtracting(gitHubUpdates)
+        if gitHubUpdates != behind { gitHubUpdates = behind }
+        return found
+    }
+
+    var gitHubLastScheduledCheck: Date? { gitHubInstalls.lastScheduledCheck }
+
+    func recordScheduledGitHubCheck(at date: Date) {
+        gitHubInstalls.recordScheduledCheck(at: date)
+    }
+
     /// One at a time, like an import; returns the titles that failed so the pane can name them.
-    func update(_ names: [String]) async -> [String] {
+    func update(
+        _ names: [String], packageManager: ExtensionPackageManager = .automatic,
+        additionalSearchPaths: [String] = []
+    ) async -> [String] {
         updating.formUnion(names)
         var failed: [String] = []
         for name in names {
             defer { updating.remove(name) }
-            guard let listing = updates[name] else { continue }
-            do {
-                try await installFromStore(listing, onProgress: { _ in })
-            } catch {
-                failed.append(listing.title)
+            if let listing = updates[name] {
+                do {
+                    try await installFromStore(listing, onProgress: { _ in })
+                } catch {
+                    failed.append(listing.title)
+                }
+            } else if gitHubUpdates.contains(name), let source = gitHubInstalls.entries[name]?.source {
+                do {
+                    _ = try await installFromGitHub(
+                        source, packageManager: packageManager,
+                        additionalSearchPaths: additionalSearchPaths, onProgress: { _ in })
+                } catch {
+                    failed.append(installed.first { $0.manifest.name == name }?.title ?? name)
+                }
             }
         }
         await refresh()
@@ -337,6 +397,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         onProgress: @Sendable @escaping (ExtensionInstaller.Progress) -> Void
     ) async throws {
         let installed = try await ExtensionInstaller().install(listing, onProgress: onProgress)
+        forgetGitHub(installed.manifest.name)
         storeVersions.record(listing.commitSHA, for: installed.manifest.name)
         updates[installed.manifest.name] = nil
     }
@@ -345,6 +406,12 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     private func untrack(_ name: String) {
         storeVersions.forget(name)
         updates[name] = nil
+        forgetGitHub(name)
+    }
+
+    private func forgetGitHub(_ name: String) {
+        gitHubInstalls.forget(name)
+        gitHubUpdates.remove(name)
     }
 
     /// Takes everything keyed to it: files, storage, icon, and its shortcuts.

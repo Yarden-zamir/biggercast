@@ -12,6 +12,29 @@ struct ExtensionGitHubSource: Codable, Hashable, Sendable {
     /// A branch, tag or commit.
     let ref: String
 
+    init(owner: String, repository: String, path: String, ref: String) {
+        self.owner = owner
+        self.repository = repository
+        self.path = path
+        self.ref = ref
+    }
+
+    /// The same folder at one commit, so what is downloaded is exactly what gets recorded.
+    func pinned(to commitSHA: String) -> ExtensionGitHubSource {
+        ExtensionGitHubSource(owner: owner, repository: repository, path: path, ref: commitSHA)
+    }
+
+    /// The newest commit on `ref` that touched `path`: an update elsewhere in the repository isn't one.
+    var latestCommitURL: URL? {
+        var components = URLComponents(string: "https://api.github.com/repos/\(owner)/\(repository)/commits")
+        var query = [URLQueryItem(name: "per_page", value: "1")]
+        // Left out, GitHub lists the default branch, which is what `HEAD` means here.
+        if ref != Self.defaultRef { query.append(URLQueryItem(name: "sha", value: ref)) }
+        if !path.isEmpty { query.append(URLQueryItem(name: "path", value: path)) }
+        components?.queryItems = query
+        return components?.url
+    }
+
     private static let ownerCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
     private static let repositoryCharacters = ownerCharacters.union(CharacterSet(charactersIn: "_."))
 
@@ -67,6 +90,38 @@ struct ExtensionGitHubSource: Codable, Hashable, Sendable {
         guard let escaped = location.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)
         else { return nil }
         return URL(string: "https://raw.githubusercontent.com/\(escaped)")
+    }
+
+    // MARK: - Commits
+
+    /// What one latest-commit request said, decided apart from the network so a suite can cover it.
+    enum CommitCheck: Equatable, Sendable {
+        case latest(sha: String, etag: String?)
+        /// 304 to `If-None-Match`: nothing new, and GitHub doesn't count it against the hourly budget.
+        case unchanged
+        case rateLimited
+        case failed
+    }
+
+    static func interpretCommits(
+        status: Int, etag: String?, rateLimitRemaining: String?, body: Data
+    ) -> CommitCheck {
+        switch status {
+        case 304:
+            return .unchanged
+        case 200..<300:
+            struct Commit: Decodable { let sha: String }
+            guard let sha = (try? JSONDecoder().decode([Commit].self, from: body))?.first?.sha,
+                !sha.isEmpty
+            else { return .failed }
+            return .latest(sha: sha, etag: etag)
+        case 429:
+            return .rateLimited
+        case 403 where rateLimitRemaining == "0":
+            return .rateLimited
+        default:
+            return .failed
+        }
     }
 
     // MARK: - Trees

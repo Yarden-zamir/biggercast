@@ -67,6 +67,23 @@ struct ExtensionStoreClient: Sendable {
         }
     }
 
+    /// Never throws: a failed or rate-limited check is reported as such and changes nothing.
+    func latestCommit(
+        of source: ExtensionGitHubSource, etag: String?
+    ) async -> ExtensionGitHubSource.CommitCheck {
+        guard let url = source.latestCommitURL else { return .failed }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.setValue("Tinycast", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        guard let (data, response) = try? await session.data(for: request),
+            let http = response as? HTTPURLResponse
+        else { return .failed }
+        return ExtensionGitHubSource.interpretCommits(
+            status: http.statusCode, etag: http.value(forHTTPHeaderField: "ETag"),
+            rateLimitRemaining: http.value(forHTTPHeaderField: "X-RateLimit-Remaining"), body: data)
+    }
+
     /// Walks a path to the tree it names: the trees API takes a sha, and a ref only for the root.
     private func treeSHA(of source: ExtensionGitHubSource) async throws -> String {
         var sha = source.ref

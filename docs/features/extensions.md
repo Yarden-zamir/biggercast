@@ -581,8 +581,9 @@ toolchain layout.
 
 ## Updates
 
-Only store extensions update; a GitHub or folder install is the user's own copy, and reinstalling it
-is how it changes. **The check runs when Settings › Extensions opens, and at no other time.**
+Store extensions and GitHub installs update; a folder install is the user's own copy, and
+reinstalling it is how it changes. **The check runs when Settings › Extensions opens, on Check Now,
+and once a day while the opt-in daily check is on.**
 
 `ExtensionVersionStore` records the store's `commit_sha` for each store-sourced extension in
 `extension-versions.json`, because nothing installed carries a version: neither the store's zip nor
@@ -596,6 +597,33 @@ is the manifest's `owner` when it has one and its `author` otherwise. A differen
 A lookup that fails is skipped rather than reported, so a flaky network never invents an update.
 Updating is a store install of that listing, which replaces only the extension's directory; its
 preferences, storage and icon carry over.
+
+### GitHub installs
+
+`ExtensionGitHubInstallStore` keeps each GitHub install's source (`owner`, `repository`, `ref` and
+`path`, exactly as Install from GitHub parsed them) and its commit in `extension-github-installs.json`.
+It is a separate file from the store's versions, because iCloud Sync carries those, and a GitHub
+install, built on this Mac with its package manager, never travels. A store, folder or Raycast install
+of the same name, or an uninstall, removes the entry. An extension installed from GitHub before this
+existed has no entry: installing it from GitHub once more records it.
+
+- **An install is pinned.** It first asks for the newest commit on `ref` that touched `path`
+  (`GET /repos/<owner>/<repo>/commits?sha=<ref>&path=<path>&per_page=1`, with no `sha` for the
+  default branch), then downloads that commit, so the commit recorded is the one built. If GitHub
+  doesn't answer, it downloads the ref as before and records no commit; the next answered check
+  adopts the latest one rather than calling it an update.
+- **A check is one conditional request per extension.** It sends the last `ETag` as `If-None-Match`,
+  and GitHub doesn't count a 304 against the anonymous budget of 60 an hour. A commit other than the
+  installed one is an update; a change elsewhere in the repository is not. A 304 keeps the last
+  answer, and a rate limit or network failure changes nothing, so neither invents an update.
+- **Updating repeats the recorded install** with today's package manager settings, through the same
+  `ExtensionCatalog.install`, so preferences, storage, the icon and shortcuts carry over. The pane's
+  **Update** and **Update All** take store and GitHub updates alike.
+- **The daily check is opt-in and never installs.** Settings › Extensions › Updates › **Check GitHub
+  extensions for updates every day**, off by default, runs `ExtensionGitHubUpdateSchedule` while
+  extensions are on. It waits a day from the last check and never runs in the first minute after
+  launch. A newly found update is announced once in a HUD that points to Settings › Extensions;
+  updating stays the user's press, because an update runs new third-party code.
 
 ## iCloud Sync
 

@@ -5,6 +5,7 @@ struct ExtensionsSettingsView: View {
     @Environment(ExtensionLibrary.self) private var library
     @Environment(SettingsNavigationState.self) private var navigation
     @State private var expanded: String?
+    @State private var isCheckingForUpdates = false
     @State private var filter = ""
     @State private var importCandidates: ImportCandidates?
     @State private var browsingStore = false
@@ -37,6 +38,7 @@ struct ExtensionsSettingsView: View {
             Group {
                 install
                 installedSection
+                updatesSection
                 compatibility
             }
             .settingsEnabled(settings.extensionsEnabled)
@@ -163,6 +165,39 @@ struct ExtensionsSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
+        }
+    }
+
+    /// Store installs and GitHub installs with a recorded source; a folder install has nothing to ask.
+    private var updatesSection: some View {
+        @Bindable var settings = core.settings
+        return Section {
+            Toggle(isOn: $settings.extensionsCheckGitHubUpdates) {
+                SettingsRowTitle(.extensionsUpdates, "Check GitHub extensions for updates every day")
+                Text("Tinycast tells you when one has an update. It never installs one on its own.")
+            }
+            SettingsRow(
+                title: String(localized: "Check for updates"),
+                subtitle: String(
+                    localized: """
+                        To track an extension installed from GitHub earlier, install it from GitHub again.
+                        """),
+                subtitleLineLimit: 2
+            ) {
+                if isCheckingForUpdates {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("Check Now") {
+                        isCheckingForUpdates = true
+                        Task {
+                            await library.checkForUpdates()
+                            isCheckingForUpdates = false
+                        }
+                    }
+                }
+            }
+        } header: {
+            SettingsSectionHeader(.extensionsUpdates)
         }
     }
 

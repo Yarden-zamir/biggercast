@@ -47,20 +47,31 @@ struct ExtensionInstaller: Sendable {
         }
     }
 
+    struct GitHubInstall: Sendable {
+        let installed: InstalledExtension
+        /// The commit downloaded; nil when GitHub couldn't say, and the moving ref was used instead.
+        let commitSHA: String?
+    }
+
     /// Only the build is copied out; the source and its dependencies go with the workspace.
     @discardableResult
     func install(
         _ source: ExtensionGitHubSource, onProgress: @Sendable @escaping (Progress) -> Void
-    ) async throws -> InstalledExtension {
-        try await inWorkspace(onProgress: onProgress) { workspace in
-            onProgress(.downloading)
+    ) async throws -> GitHubInstall {
+        onProgress(.downloading)
+        // Pinned, so the folder downloaded is the commit recorded, even if the branch moves meanwhile.
+        var commitSHA: String?
+        if case .latest(let sha, _) = await client.latestCommit(of: source, etag: nil) { commitSHA = sha }
+        let download = commitSHA.map(source.pinned) ?? source
+        let installed = try await inWorkspace(onProgress: onProgress) { workspace in
             let checkout = workspace.appendingPathComponent("source", isDirectory: true)
-            try await client.downloadFolder(source, to: checkout)
+            try await client.downloadFolder(download, to: checkout)
             return try await build(
                 at: try validated(checkout),
                 into: workspace.appendingPathComponent("build", isDirectory: true),
                 onProgress: onProgress)
         }
+        return GitHubInstall(installed: installed, commitSHA: commitSHA)
     }
 
     /// Copies into place before the workspace goes, so it hands back the install.

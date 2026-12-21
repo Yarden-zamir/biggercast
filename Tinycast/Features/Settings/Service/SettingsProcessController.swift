@@ -305,7 +305,9 @@ final class SettingsProcessController {
             try Task.checkCancellation()
             result.failures = await extensions.importAllFromRaycast(chosen) { report(.imported($0)) }
         case .update(let names):
-            result.failures = await extensions.update(names)
+            result.failures = await extensions.update(
+                names, packageManager: core.settings.extensionPackageManager,
+                additionalSearchPaths: core.settings.extensionCustomSearchPaths)
         case .installListing(let listing):
             try await extensions.install(listing, onProgress: onProgress)
         case .installGitHub(let source):
@@ -448,11 +450,20 @@ final class SettingsProcessController {
             functionKeyPassthrough: core.functionKeys.status)
     }
 
+    private func gitHubUpdateTitles() -> [String: String] {
+        let extensions = core.extensions
+        return Dictionary(
+            extensions.installed.filter { extensions.gitHubUpdates.contains($0.manifest.name) }
+                .map { ($0.manifest.name, $0.title) }, uniquingKeysWith: { first, _ in first })
+    }
+
     private func extensionsStatus() -> MainAppStatus.Extensions {
         let extensions = core.extensions
         var status = MainAppStatus.Extensions(
             catalogRevision: extensions.installed.hashValue,
-            updates: extensions.updates.mapValues(\.title), updating: extensions.updating)
+            updates: extensions.updates.mapValues(\.title)
+                .merging(gitHubUpdateTitles()) { store, _ in store },
+            updating: extensions.updating)
         for owner in extensions.installed {
             let name = owner.manifest.name
             status.appearances[name] = extensions.appearances.appearance(for: name)

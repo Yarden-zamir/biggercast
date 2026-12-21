@@ -65,6 +65,7 @@ extension SettingsBackup {
             quicklinksEnabled: s.quicklinksEnabled,
             quicklinksShowInLauncher: s.quicklinksShowInLauncher,
             extensionsShowInLauncher: s.extensionsShowInLauncher,
+            extensionsCheckGitHubUpdates: s.extensionsCheckGitHubUpdates,
             quicklinkOpensNewWindow: s.quicklinkOpensNewWindow,
             quicklinkPassesSelectedText: s.quicklinkPassesSelectedText,
             quicklinkConfirmsBeforeDelete: s.quicklinkConfirmsBeforeDelete,
@@ -418,6 +419,10 @@ extension SettingsBackup {
         }
         if let flag = s.quicklinksEnabled {
             settings.quicklinksEnabled = flag
+            count += 1
+        }
+        if let flag = s.extensionsCheckGitHubUpdates {
+            settings.extensionsCheckGitHubUpdates = flag
             count += 1
         }
         if let flag = s.extensionsShowInLauncher {

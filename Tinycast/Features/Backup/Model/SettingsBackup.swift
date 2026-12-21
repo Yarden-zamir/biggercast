@@ -83,6 +83,7 @@ struct SettingsBackup: Codable {
         var quicklinksEnabled: Bool?
         var quicklinksShowInLauncher: Bool?
         var extensionsShowInLauncher: Bool?
+        var extensionsCheckGitHubUpdates: Bool?
         var quicklinkOpensNewWindow: Bool?
         var quicklinkPassesSelectedText: Bool?
         var quicklinkConfirmsBeforeDelete: Bool?
