@@ -85,6 +85,13 @@ final class ExtensionGitHubInstallStore {
         return taken
     }
 
+    /// Drops entries tracked before a scan that are no longer installed, as after a manual delete.
+    func prune(_ candidates: Set<String>, keeping installed: Set<String>) {
+        update { file in
+            for name in candidates.subtracting(installed) { file.entries[name] = nil }
+        }
+    }
+
     func recordAnsweredCheck(at date: Date) {
         update { $0.lastAnsweredCheck = date }
     }

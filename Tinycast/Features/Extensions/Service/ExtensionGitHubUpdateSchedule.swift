@@ -66,9 +66,12 @@ final class ExtensionGitHubUpdateSchedule {
     }
 
     private func run() async {
-        var retryAt: Date?
+        var retry: (at: Date, lastAnswered: Date?)?
         while !Task.isCancelled {
-            let due = retryAt ?? Self.nextCheck(after: hooks.lastAnsweredCheck(), now: now())
+            let lastAnswered = hooks.lastAnsweredCheck()
+            // A retry is moot once anything, such as opening Settings, got an answer since.
+            if let pending = retry, pending.lastAnswered != lastAnswered { retry = nil }
+            let due = retry?.at ?? Self.nextCheck(after: lastAnswered, now: now())
             let delay = due.timeIntervalSince(now())
             if delay > 0 {
                 do { try await wait(delay) } catch { return }
@@ -76,7 +79,7 @@ final class ExtensionGitHubUpdateSchedule {
             guard !Task.isCancelled else { return }
             let outcome = await hooks.check()
             guard !Task.isCancelled else { return }
-            retryAt = outcome.answered ? nil : now().addingTimeInterval(Self.retryInterval)
+            retry = outcome.answered ? nil : (now().addingTimeInterval(Self.retryInterval), lastAnswered)
             if !outcome.unannounced.isEmpty { hooks.announce(outcome.unannounced) }
         }
     }

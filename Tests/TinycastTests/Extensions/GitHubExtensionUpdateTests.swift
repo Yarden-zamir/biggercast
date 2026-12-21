@@ -270,6 +270,38 @@ struct GitHubExtensionUpdateTests {
         rig.schedule.stop()
     }
 
+    @Test func anAnsweredCheckWaitsADayRatherThanAMinute() async throws {
+        let rig = try ScheduleRig(outcomes: [.init(answered: true)], answers: true)
+        rig.settings.extensionsEnabled = true
+        rig.settings.extensionsCheckGitHubUpdates = true
+        rig.schedule.apply()
+        try await rig.waitFor { rig.waits.count == 2 }
+        #expect(rig.waits.dropFirst().first == ExtensionGitHubUpdateSchedule.interval)
+        rig.schedule.stop()
+    }
+
+    /// Settings answered while the retry waited, so the schedule goes back to its daily rhythm.
+    @Test func aRetryIsMootOnceAnythingElseGotAnAnswer() async throws {
+        let rig = try ScheduleRig(outcomes: [.init(answered: false)], answers: false, answeredElsewhere: true)
+        rig.settings.extensionsEnabled = true
+        rig.settings.extensionsCheckGitHubUpdates = true
+        rig.schedule.apply()
+        try await rig.waitFor { rig.waits.count == 2 }
+        #expect(rig.waits.dropFirst().first == ExtensionGitHubUpdateSchedule.interval)
+        rig.schedule.stop()
+    }
+
+    @Test func pruningDropsOnlyWhatWasTrackedBeforeTheScanAndIsGone() throws {
+        let directory = try ScratchDirectory("github-installs")
+        let store = Self.store(in: directory)
+        store.record(Self.root, commitSHA: "aaa", etag: nil, for: "deleted")
+        store.record(Self.root, commitSHA: "bbb", etag: nil, for: "kept")
+        let before = Set(store.entries.keys)
+        store.record(Self.folder, commitSHA: "ccc", etag: nil, for: "installedDuringScan")
+        store.prune(before, keeping: ["kept"])
+        #expect(Set(store.entries.keys) == ["kept", "installedDuringScan"])
+    }
+
     // MARK: Updating keeps what the user set
 
     @Test func reinstallingReplacesOnlyTheFolderAndKeepsPreferencesAndStorage() throws {
@@ -309,8 +341,13 @@ private final class ScheduleRig {
     private(set) var announced: [Set<String>] = []
     private(set) var schedule: ExtensionGitHubUpdateSchedule!
     private var outcomes: [ExtensionManager.GitHubCheckOutcome]
+    private var lastAnswered: Date?
 
-    init(outcomes: [ExtensionManager.GitHubCheckOutcome]) throws {
+    /// `answers` records an answered check as the manager does; `answeredElsewhere` as Settings would.
+    init(
+        outcomes: [ExtensionManager.GitHubCheckOutcome], answers: Bool = false,
+        answeredElsewhere: Bool = false
+    ) throws {
         self.outcomes = outcomes
         scratch = try ScratchDefaults("github-schedule")
         settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
@@ -320,9 +357,11 @@ private final class ScheduleRig {
             hooks: .init(
                 check: { [weak self] in
                     guard let self, !self.outcomes.isEmpty else { return .init() }
-                    return self.outcomes.removeFirst()
+                    let outcome = self.outcomes.removeFirst()
+                    if (answers && outcome.answered) || answeredElsewhere { self.lastAnswered = fixedNow }
+                    return outcome
                 },
-                lastAnsweredCheck: { nil },
+                lastAnsweredCheck: { [weak self] in self?.lastAnswered },
                 announce: { [weak self] in self?.announced.append($0) }),
             now: { fixedNow },
             wait: { [weak self] delay in

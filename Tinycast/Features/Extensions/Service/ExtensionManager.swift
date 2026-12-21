@@ -133,14 +133,18 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
 
     func refresh() async {
         guard isEnabled else { return }
+        // Only what was tracked before the scan: an install recorded meanwhile isn't on it yet.
+        let tracked = Set(gitHubInstalls.entries.keys)
         let found = await Task.detached(priority: .utility) { ExtensionCatalog.scan() }.value
         guard isEnabled else { return }
+        gitHubInstalls.prune(tracked, keeping: Set(found.map(\.manifest.name)))
         if found != installed {
             installed = found
             publishLauncherEntries()
             restartBackgroundLoop()
         }
         menuBars?.synchronize(found)
+        refreshGitHubUpdates()
     }
 
     func extensionNamed(_ name: String) -> InstalledExtension? {
@@ -302,7 +306,11 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         guard isEnabled else { return }
         let recent = gitHubInstalls.lastAnsweredCheck.map { Date().timeIntervalSince($0) < 600 } ?? false
         // Each anonymous request counts against 60 an hour, so reopening the pane needn't spend more.
-        if force || !recent { await checkGitHubUpdates() }
+        if force || !recent {
+            await checkGitHubUpdates()
+        } else {
+            refreshGitHubUpdates()
+        }
         let tracked = storeVersions.tracked
         let lookups = installed.map(\.manifest).filter { tracked.contains($0.name) }
         let client = ExtensionStoreClient()
@@ -334,7 +342,12 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         guard isEnabled else { return GitHubCheckOutcome() }
         let names = Set(installed.map(\.manifest.name))
         let tracked = gitHubInstalls.entries.filter { names.contains($0.key) }
-        guard !tracked.isEmpty else { return GitHubCheckOutcome(answered: true) }
+        // Nothing to ask is an answer too, or the daily schedule would come back every minute.
+        guard !tracked.isEmpty else {
+            gitHubInstalls.recordAnsweredCheck(at: Date())
+            refreshGitHubUpdates()
+            return GitHubCheckOutcome(answered: true)
+        }
         let client = ExtensionStoreClient()
         typealias Answer = (String, ExtensionGitHubInstallStore.Entry, ExtensionGitHubSource.CommitCheck)
         let answers = await withTaskGroup(of: Answer.self) { group in
@@ -353,13 +366,19 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
             if check == .unchanged { outcome.answered = true }
         }
         if outcome.answered { gitHubInstalls.recordAnsweredCheck(at: Date()) }
-        let behind = Set(gitHubInstalls.entries.filter { names.contains($0.key) && $0.value.isBehind }.keys)
-        if gitHubUpdates != behind { gitHubUpdates = behind }
+        refreshGitHubUpdates()
         outcome.unannounced = gitHubInstalls.takeUnannounced(among: names)
         return outcome
     }
 
     var gitHubLastAnsweredCheck: Date? { gitHubInstalls.lastAnsweredCheck }
+
+    /// From the saved answers, so a relaunch shows a known update before the next check.
+    private func refreshGitHubUpdates() {
+        let names = Set(installed.map(\.manifest.name))
+        let behind = Set(gitHubInstalls.entries.filter { names.contains($0.key) && $0.value.isBehind }.keys)
+        if gitHubUpdates != behind { gitHubUpdates = behind }
+    }
 
     /// One at a time, like an import; returns the titles that failed so the pane can name them.
     func update(

@@ -614,7 +614,8 @@ existed has no entry: installing it from GitHub once more records it.
   doesn't answer, it downloads the ref as before and records no commit; the next answered check
   adopts the latest one rather than calling it an update.
 - **Opening Settings › Extensions checks at most every ten minutes; Check Now always checks.** A
-  check GitHub answered also counts as the day's check for the daily schedule.
+  check GitHub answered also counts as the day's check for the daily schedule, and so does one with
+  nothing to ask. A skipped check still shows the updates the saved answers know about.
 - **A check is one conditional request per extension.** It sends the last `ETag` as `If-None-Match`,
   so an unchanged folder answers 304 with no body. An anonymous 304 still counts against the budget of
   60 an hour (measured), so a check costs one request per tracked extension. A commit other than the
@@ -630,10 +631,12 @@ existed has no entry: installing it from GitHub once more records it.
   extensions are on. It waits a day from the last check GitHub answered and never runs in the first
   minute after launch; a check nobody answered, such as one right after wake, retries in an hour. Each
   newer commit is announced once in a HUD that points to Settings › Extensions; the commit announced is
-  saved, so a relaunch never repeats it. Updating stays the user's press, because an update runs new
-  third-party code.
-- An extension folder deleted by hand keeps its entry until something of that name is installed,
-  uninstalled or imported; pruning on refresh would drop every entry while extensions are off.
+  saved, so a relaunch never repeats it. A check from Settings marks it too, since the pane already
+  lists it, and a retry is dropped once any check got an answer. Updating stays the user's press,
+  because an update runs new third-party code.
+- A refresh drops the entry of an extension whose folder was deleted by hand. It prunes only what was
+  tracked before its scan, so an install recorded during the scan survives, and it never runs while
+  extensions are off.
 
 ## iCloud Sync
 
