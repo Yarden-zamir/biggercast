@@ -678,7 +678,10 @@ enum SettingsSearchCatalog {
             keywords: ["supported", "unsupported", "raycast api"]),
         .init(
             .extensionsStorage, "Leftover files",
-            keywords: ["clean up", "disk", "reclaim", "cache"])
+            keywords: ["clean up", "disk", "reclaim", "cache"]),
+        .init(
+            .extensionsUpdates, "Check GitHub extensions for updates every day",
+            keywords: ["update", "github", "daily", "automatic", "new version", "check now"])
     ]
 
     private static let permissions: [SettingsSearchEntry] = [

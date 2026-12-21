@@ -4,6 +4,7 @@
 >
 > - Native key remapping: [key-remapping.md](docs/features/key-remapping.md)
 > - F1 to F10 ignore modifiers: [hotkeys.md](docs/features/hotkeys.md#function-key-passthrough)
+> - GitHub extension updates: [extensions.md](docs/features/extensions.md#github-installs)
 > - Fork sync, releases, install and rollback: [fork.md](docs/fork.md)
 >
 > Upstream's releases, Homebrew cask and website install upstream's app, not this fork.

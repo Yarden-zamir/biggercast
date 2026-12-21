@@ -511,6 +511,13 @@ final class AppSettings {
         didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
     }
 
+    /// Only checks and announces: a GitHub extension is third-party code, so the user updates it.
+    var extensionsCheckGitHubUpdates: Bool {
+        didSet {
+            defaults.set(extensionsCheckGitHubUpdates, forKey: Key.extensionsCheckGitHubUpdates.rawValue)
+        }
+    }
+
     var extensionsShowInLauncher: Bool {
         didSet {
             defaults.set(extensionsShowInLauncher, forKey: Key.extensionsShowInLauncher.rawValue)
@@ -831,6 +838,7 @@ final class AppSettings {
         case .appleShortcutsEnabled: adopt(\.appleShortcutsEnabled, from: stored)
         case .extensionsEnabled: adopt(\.extensionsEnabled, from: stored)
         case .extensionsShowInLauncher: adopt(\.extensionsShowInLauncher, from: stored)
+        case .extensionsCheckGitHubUpdates: adopt(\.extensionsCheckGitHubUpdates, from: stored)
         case .extensionPackageManager: adopt(\.extensionPackageManager, from: stored)
         case .extensionCustomSearchPaths: adopt(\.extensionCustomSearchPaths, from: stored)
         case .calendarEnabled: adopt(\.calendarEnabled, from: stored)
@@ -1073,6 +1081,7 @@ final class AppSettings {
         extensionsShowInLauncher =
             defaults.object(forKey: Key.extensionsShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.extensionsShowInLauncher.rawValue)
+        extensionsCheckGitHubUpdates = defaults.bool(forKey: Key.extensionsCheckGitHubUpdates.rawValue)
         extensionPackageManager =
             defaults.string(forKey: Key.extensionPackageManager.rawValue)
             .flatMap(ExtensionPackageManager.init(rawValue:)) ?? .automatic

@@ -527,7 +527,8 @@ install one extension would be absurd.
 directory at 1000 entries without saying so, and costs a call per directory against GitHub's anonymous
 budget of 60 an hour per IP. Color Picker has 17 directories, so an install used to spend 18 calls and
 three of them exhausted the hour. Walking `<path>` to its sha and asking for that tree with
-`recursive=1` costs one call per path segment plus one, whatever the folder holds, and the file bodies
+`recursive=1` costs one call per path segment plus one, and one more to pin the commit (see [GitHub
+installs](#github-installs)), whatever the folder holds, and the file bodies
 come from `raw.githubusercontent.com`, which the API budget does not count. A `truncated` listing is a
 prefix, so it throws rather than install part of an extension. A 404 from the API is reported as a
 missing repository or branch: anonymous requests cannot tell a private repository from no repository.
@@ -581,8 +582,9 @@ toolchain layout.
 
 ## Updates
 
-Only store extensions update; a GitHub or folder install is the user's own copy, and reinstalling it
-is how it changes. **The check runs when Settings › Extensions opens, and at no other time.**
+Store extensions and GitHub installs update; a folder install is the user's own copy, and
+reinstalling it is how it changes. **The check runs when Settings › Extensions opens, on Check Now,
+and once a day while the opt-in daily check is on.**
 
 `ExtensionVersionStore` records the store's `commit_sha` for each store-sourced extension in
 `extension-versions.json`, because nothing installed carries a version: neither the store's zip nor
@@ -596,6 +598,45 @@ is the manifest's `owner` when it has one and its `author` otherwise. A differen
 A lookup that fails is skipped rather than reported, so a flaky network never invents an update.
 Updating is a store install of that listing, which replaces only the extension's directory; its
 preferences, storage and icon carry over.
+
+### GitHub installs
+
+`ExtensionGitHubInstallStore` keeps each GitHub install's source (`owner`, `repository`, `ref` and
+`path`, exactly as Install from GitHub parsed them) and its commit in `extension-github-installs.json`.
+It is a separate file from the store's versions, because iCloud Sync carries those, and a GitHub
+install, built on this Mac with its package manager, never travels. A store, folder or Raycast install
+of the same name, or an uninstall, removes the entry. An extension installed from GitHub before this
+existed has no entry: installing it from GitHub once more records it.
+
+- **An install is pinned.** It first asks for the newest commit on `ref` that touched `path`
+  (`GET /repos/<owner>/<repo>/commits?sha=<ref>&path=<path>&per_page=1`, with no `sha` for the
+  default branch), then downloads that commit, so the commit recorded is the one built. If GitHub
+  doesn't answer, it downloads the ref as before and records no commit; the next answered check
+  adopts the latest one rather than calling it an update.
+- **Opening Settings › Extensions checks at most every ten minutes; Check Now always checks.** A
+  check GitHub answered also counts as the day's check for the daily schedule, and so does one with
+  nothing to ask. A skipped check still shows the updates the saved answers know about.
+- **A check is one conditional request per extension.** It sends the last `ETag` as `If-None-Match`,
+  so an unchanged folder answers 304 with no body. An anonymous 304 still counts against the budget of
+  60 an hour (measured), so a check costs one request per tracked extension. A commit other than the
+  installed one is an update; a change elsewhere in the repository is not. A 304 keeps the last
+  answer, and a rate limit or network failure changes nothing, so neither invents an update. An answer
+  is applied only while the entry is the install it asked about, so one about a replaced install is
+  dropped. The install's own ETag is kept, so the first check after it can already be a 304.
+- **Updating repeats the recorded install** with today's package manager settings, through the same
+  `ExtensionCatalog.install`, so preferences, storage, the icon and shortcuts carry over. The pane's
+  **Update** and **Update All** take store and GitHub updates alike.
+- **The daily check is opt-in and never installs.** Settings › Extensions › Updates › **Check GitHub
+  extensions for updates every day**, off by default, runs `ExtensionGitHubUpdateSchedule` while
+  extensions are on. It waits a day from the last check GitHub answered and never runs in the first
+  minute after launch; a check nobody answered, such as one right after wake, retries in an hour. Each
+  newer commit is announced once in a HUD that points to Settings › Extensions; the commit announced is
+  saved, so a relaunch never repeats it. A check from Settings marks it too, since the pane already
+  lists it, and a retry is dropped once any check got an answer. Updating stays the user's press,
+  because an update runs new third-party code.
+- A refresh drops the entry of an extension whose folder was deleted by hand. It prunes only what was
+  tracked before its scan, so an install recorded during the scan survives, and it never runs while
+  extensions are off.
 
 ## iCloud Sync
 

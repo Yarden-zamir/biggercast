@@ -70,6 +70,12 @@ final class AppCore {
     let notesStore: NotesStore
     /// Lazy, so Settings' own process never builds the extension runtime.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(clipboardStore: clipboardStore)
+    @ObservationIgnored private lazy var gitHubExtensionUpdates = ExtensionGitHubUpdateSchedule(
+        settings: settings,
+        hooks: .init(
+            check: { [weak self] in await self?.extensions.checkGitHubUpdates() ?? .init() },
+            lastAnsweredCheck: { [weak self] in self?.extensions.gitHubLastAnsweredCheck },
+            announce: { [weak self] in self?.announceGitHubExtensionUpdates($0) }))
     let chatHistory: ChatHistoryStore
     let aiChats: AIChatSurfacesState
     let aiSettings = AISettingsStore(
@@ -354,6 +360,7 @@ final class AppCore {
             clipboardCoordinator.applyEnabled()
             extensions.start(appIndex: appIndex, coordinator: extensionCoordinator)
             extensionCoordinator.applyEnabled()
+            gitHubExtensionUpdates.start()
             fileSearchCoordinator.applyEnabled()
             windowSwitchCoordinator.applyEnabled()
             menuSearchCoordinator.applyEnabled()
@@ -727,6 +734,7 @@ final class AppCore {
         cloudSyncCoordinator.flush()
         clipboardTextIndexer?.stop()
         emojiIndex.stop()
+        gitHubExtensionUpdates.stop()
         // HID remaps are the teardown that outlives the process; key remaps go before Hyper's.
         keyRemaps.prepareForTermination()
         hyperKey.prepareForTermination()
@@ -1170,6 +1178,14 @@ final class AppCore {
     {
         await dialogs.reportFailure(
             title: title, message: message, symbol: symbol, recovery: recovery)
+    }
+
+    /// Announced, never installed: updating a GitHub extension runs new third-party code.
+    private func announceGitHubExtensionUpdates(_ names: Set<String>) {
+        let titles = extensions.installed.filter { names.contains($0.manifest.name) }.map(\.title).sorted()
+        guard !titles.isEmpty else { return }
+        let list = titles.formatted(.list(type: .and))
+        showMessage(String(localized: "Updates for \(list) are in Settings › Extensions."), tone: .neutral)
     }
 
     /// The transient success/info pill, so `messageHUD` stays single-owned alongside `dialogs`.

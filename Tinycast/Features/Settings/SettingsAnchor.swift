@@ -123,6 +123,7 @@ extension SettingsAnchor {
         tab: .extensions,
         title: LocalizedStringResource("extensions-install-section", defaultValue: "Install"))
     static let extensionsStorage = Self(tab: .extensions, title: "Storage")
+    static let extensionsUpdates = Self(tab: .extensions, title: "Updates")
 
     static let permissionsAccessibility = Self(tab: .permissions, title: PrivacySettings.current.appControl)
     static let permissionsFullDiskAccess = Self(tab: .permissions, title: "Full Disk Access")
