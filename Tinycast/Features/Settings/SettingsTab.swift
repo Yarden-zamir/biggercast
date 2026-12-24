@@ -2,8 +2,7 @@ enum SettingsTab: CaseIterable, Identifiable {
     case general, iCloudSync, applications, systemSettings, systemActions, commands, quicklinks,
         appleShortcuts,
         fallbacks, widgets, clipboard, snippets, fileSearch, windowManagement, navigation,
-        keyRemapping, notes, calendar, emoji,
-        dictation, ai, quickActions, extensions, permissions, backup, about
+        keyRemapping, notes, emoji, extensions, permissions, backup, about
     /// The case, never an index: a selectable `List` flattens section and row IDs together.
     var id: Self { self }
 
@@ -32,11 +31,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .navigation: "navigation"
         case .keyRemapping: "key-remapping"
         case .notes: "notes"
-        case .calendar: "calendar"
         case .emoji: "emoji"
-        case .dictation: "dictation"
-        case .ai: "ai"
-        case .quickActions: "quick-actions"
         case .extensions: "extensions"
         case .permissions: "permissions"
         case .backup: "backup"
@@ -56,9 +51,6 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .appleShortcuts: return String(localized: "Apple Shortcuts")
         case .widgets: return String(localized: "Widgets")
         case .fallbacks: return String(localized: "Fallbacks")
-        case .ai: return String(localized: "AI")
-        case .quickActions: return String(localized: "Quick Actions")
-        case .dictation: return String(localized: "Dictation")
         case .fileSearch: return String(localized: "File Search")
         case .notes: return String(localized: "Notes")
         case .snippets: return String(localized: "Snippets")
@@ -67,7 +59,6 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .windowManagement: return String(localized: "Window Management")
         case .clipboard: return String(localized: "Clipboard")
         case .emoji: return String(localized: "Emoji & Symbols")
-        case .calendar: return String(localized: "Calendar")
         case .extensions: return String(localized: "Extensions")
         case .permissions: return String(localized: "Permissions")
         case .backup: return String(localized: "Backup")
@@ -87,9 +78,6 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .appleShortcuts: return "square.2.layers.3d.fill"
         case .widgets: return "rectangle.3.group.fill"
         case .fallbacks: return "arrow.turn.down.right"
-        case .ai: return "sparkles"
-        case .quickActions: return "wand.and.sparkles"
-        case .dictation: return "waveform"
         case .fileSearch: return "doc.text.magnifyingglass"
         case .notes: return "text.page.fill"
         case .snippets: return "curlybraces"
@@ -98,7 +86,6 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .windowManagement: return "macwindow"
         case .clipboard: return "list.clipboard.fill"
         case .emoji: return "face.smiling.inverse"
-        case .calendar: return "calendar"
         case .extensions: return "puzzlepiece.extension.fill"
         case .permissions: return "lock.shield.fill"
         case .backup: return "arrow.up.arrow.down.circle.fill"
@@ -116,10 +103,8 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .extensions: return .green
         case .notes: return .yellow
         case .systemActions, .emoji: return .orange
-        case .calendar: return .red
-        case .appleShortcuts, .dictation: return .pink
-        case .ai: return .purple
-        case .clipboard, .quickActions, .widgets: return .indigo
+        case .appleShortcuts: return .pink
+        case .clipboard, .widgets: return .indigo
         case .snippets: return .brown
         }
     }
@@ -149,10 +134,10 @@ enum SettingsSection: CaseIterable, Identifiable {
                 .appleShortcuts, .fallbacks, .widgets
             ]
         case .features:
-            // Everyday tools first; AI and extensions are opt-in extras.
+            // Everyday tools first; extensions are an opt-in extra.
             return [
                 .clipboard, .snippets, .fileSearch, .windowManagement, .navigation, .keyRemapping,
-                .notes, .calendar, .emoji, .dictation, .ai, .quickActions, .extensions
+                .notes, .emoji, .extensions
             ]
         case .advanced: return [.backup, .about]
         }

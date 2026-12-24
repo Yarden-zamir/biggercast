@@ -24,55 +24,6 @@ struct WidgetColumns<Element: Identifiable, Content: View>: View {
     }
 }
 
-struct AgendaCard: View {
-    @Environment(\.metrics) private var metrics
-    @Environment(WidgetCoordinator.self) private var widgets
-
-    var body: some View {
-        let meetings = widgets.visible(widgets.agenda, for: .agenda)
-        if meetings.isEmpty {
-            WidgetPlaceholder(kind: .agenda, detail: widgets.agendaEmptyTitle)
-        } else {
-            let narrow = widgets.capacity(.agenda) == 1
-            WidgetColumns(items: meetings, rows: 2) { meeting in
-                Button {
-                    widgets.showMeeting(meeting)
-                } label: {
-                    HStack(spacing: metrics.spacing.sm) {
-                        CalendarBar(color: meeting.calendarColor)
-                        if narrow {
-                            VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
-                                timing(meeting)
-                                Text(meeting.title).fontWeight(.medium)
-                            }
-                        } else {
-                            timing(meeting)
-                            Text(meeting.title)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .help(meeting.title)
-            }
-        }
-    }
-
-    private func timing(_ meeting: MeetingEvent) -> some View {
-        let pill = UpcomingWindow.rowPill(
-            for: meeting, now: widgets.now, calendar: .current, locale: .current)
-        return HStack(spacing: metrics.spacing.xs) {
-            Text(meeting.start, style: .time).monospacedDigit()
-            if let pill {
-                Text(pill.text).foregroundStyle(pill.isImminent ? .primary : .secondary)
-            }
-        }
-        .font(metrics.typography.keyCap)
-        .foregroundStyle(.secondary)
-        .fixedSize()
-    }
-}
-
 struct ClockCard: View {
     @Environment(\.metrics) private var metrics
     @Environment(WidgetCoordinator.self) private var widgets
@@ -119,58 +70,38 @@ struct ClockCard: View {
     }
 }
 
-struct RecentItemsCard: View {
+struct RecentNotesCard: View {
     @Environment(\.metrics) private var metrics
     @Environment(WidgetCoordinator.self) private var widgets
-    let kind: LauncherWidget
     let span: Int
 
     var body: some View {
-        if kind == .notes {
-            let items = widgets.notes
-            let folder = widgets.notesFolder
-            if widgets.notesLoading {
-                WidgetPlaceholder(kind: kind, detail: String(localized: "Loading…"))
-            } else if widgets.notesFailed {
-                WidgetPlaceholder(kind: kind, detail: String(localized: "Retry"))
-            } else if items.isEmpty || widgets.layout.hideTitles {
-                WidgetPlaceholder(
-                    kind: kind,
-                    detail: items.isEmpty ? String(localized: "No notes") : items.count.formatted())
-            } else {
-                WidgetColumns(items: widgets.visible(items, for: kind), rows: 2) { note in
-                    Button {
-                        widgets.showNote(note.id, in: folder)
-                    } label: {
-                        row(note.displayTitle, date: note.modifiedAt, replying: false)
-                    }
-                }
-            }
+        let items = widgets.notes
+        let folder = widgets.notesFolder
+        if widgets.notesLoading {
+            WidgetPlaceholder(kind: .notes, detail: String(localized: "Loading…"))
+        } else if widgets.notesFailed {
+            WidgetPlaceholder(kind: .notes, detail: String(localized: "Retry"))
+        } else if items.isEmpty || widgets.layout.hideTitles {
+            WidgetPlaceholder(
+                kind: .notes,
+                detail: items.isEmpty ? String(localized: "No notes") : items.count.formatted())
         } else {
-            let items = widgets.chats
-            if items.isEmpty || widgets.layout.hideTitles {
-                WidgetPlaceholder(
-                    kind: kind,
-                    detail: items.isEmpty ? String(localized: "No conversations") : items.count.formatted())
-            } else {
-                WidgetColumns(items: widgets.visible(items, for: kind), rows: 2) { chat in
-                    Button {
-                        widgets.showChat(chat.id)
-                    } label: {
-                        row(
-                            chat.displayTitle, date: chat.updatedAt,
-                            replying: widgets.replying.contains(chat.id))
-                    }
+            WidgetColumns(items: widgets.visible(items, for: .notes), rows: 2) { note in
+                Button {
+                    widgets.showNote(note.id, in: folder)
+                } label: {
+                    row(note.displayTitle, date: note.modifiedAt)
                 }
             }
         }
     }
 
-    private func row(_ title: String, date: Date, replying: Bool) -> some View {
+    private func row(_ title: String, date: Date) -> some View {
         HStack(spacing: metrics.spacing.sm) {
-            SymbolImage(name: replying ? "ellipsis.bubble.fill" : kind.symbol, size: metrics.scaled(13))
-                .foregroundStyle(kind == .notes ? Color.orange : Color.accentColor)
-                .accessibilityLabel(replying ? String(localized: "Replying") : kind.title)
+            SymbolImage(name: LauncherWidget.notes.symbol, size: metrics.scaled(13))
+                .foregroundStyle(Color.orange)
+                .accessibilityLabel(LauncherWidget.notes.title)
             Text(title)
             Spacer(minLength: 0)
             if [4, 8].contains(span) {

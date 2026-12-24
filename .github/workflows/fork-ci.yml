@@ -19,7 +19,7 @@ concurrency:
 jobs:
   upstream-workflows:
     name: Upstream workflows stay disabled
-    if: github.repository == 'Yarden-zamir/tinycast'
+    if: github.repository == 'Yarden-zamir/biggercast'
     runs-on: ubuntu-latest
     steps:
       - name: List active workflows outside fork-*
@@ -37,8 +37,9 @@ jobs:
 
   install:
     name: Installer
-    if: github.repository == 'Yarden-zamir/tinycast'
-    runs-on: xcode-27
+    if: github.repository == 'Yarden-zamir/biggercast'
+    # Needs no Xcode, so it stays off the scarce xcode-27 runners.
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -49,7 +50,7 @@ jobs:
 
   test:
     name: Lint and test
-    if: github.repository == 'Yarden-zamir/tinycast'
+    if: github.repository == 'Yarden-zamir/biggercast'
     runs-on: xcode-27
     timeout-minutes: 75
     steps:

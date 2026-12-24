@@ -54,9 +54,9 @@ struct WidgetsSettingsView: View {
             if layout.index(of: .worldClocks) != nil {
                 ClockSettings()
             }
-            if layout.index(of: .notes) != nil || layout.index(of: .chatSessions) != nil {
+            if layout.index(of: .notes) != nil {
                 Section {
-                    Toggle("Hide note and chat titles", isOn: $settings.widgetLayout.hideTitles)
+                    Toggle("Hide note titles", isOn: $settings.widgetLayout.hideTitles)
                 }
             }
             Section("Widget Gallery") {
@@ -171,11 +171,8 @@ extension LauncherWidget {
     fileprivate var purpose: String {
         switch self {
         case .weather: String(localized: "Hourly forecast for a city you choose.")
-        case .agenda: String(localized: "See upcoming meetings and open their details.")
         case .worldClocks: String(localized: "Compare cities and copy the local time.")
         case .notes: String(localized: "Open recently edited notes.")
-        case .aiUsage: String(localized: "Check plan limits and reset times.")
-        case .chatSessions: String(localized: "Resume a conversation or see who’s replying.")
         case .nowPlaying: String(localized: "See and control what’s playing on your Mac.")
         case .network: String(localized: "Track download and upload speeds.")
         case .memory: String(localized: "See how much physical memory is in use.")

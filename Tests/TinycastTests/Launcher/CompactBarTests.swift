@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct CompactBarTests {
     static let defaults = CommandID.defaultCompactBarCommands
-    static let chosen: [CommandID] = [.quickAI, .searchEmoji, .mySchedule, .showNotes]
+    static let chosen: [CommandID] = [.searchSnippets, .searchEmoji, .searchFiles, .showNotes]
     static let key = AppSettingsKey.compactBarCommands.rawValue
 
     // MARK: The commands
@@ -15,8 +15,8 @@ struct CompactBarTests {
         #expect(Self.defaults == [.clipboardHistory, .searchEmoji, .searchFiles, .searchQuicklinks])
     }
 
-    @Test func eightDestinationsAreSupported() {
-        #expect(CommandID.compactBarOptions.count == 8)
+    @Test func sixDestinationsAreSupported() {
+        #expect(CommandID.compactBarOptions.count == 6)
     }
 
     @Test func anEmptyListMeansNoShortcuts() {
@@ -132,7 +132,7 @@ struct CompactBarTests {
     @Test(arguments: [
         SettingsFileJSON.array([.string("unknown")]),
         .array([.string(CommandID.quit.rawValue)]),
-        .array([.string(CommandID.quickAI.rawValue), .string(CommandID.quickAI.rawValue)]),
+        .array([.string(CommandID.showNotes.rawValue), .string(CommandID.showNotes.rawValue)]),
         Array(CommandID.compactBarOptions.prefix(5)).settingsJSON,
         .bool(false)
     ])

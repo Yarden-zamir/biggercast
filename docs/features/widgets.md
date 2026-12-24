@@ -5,15 +5,14 @@
 - The expanded launcher shows one optional row only for an empty query. An empty or hidden layout
   consumes no space. The compact bar keeps its dimensions and its shortcut buttons.
 - The row has one selection index. Its selected card is identified by kind. The normal landing
-  target is the first result after the row, including a due Join Meeting. If widgets are the only
+  target is the first result after the row. If widgets are the only
   content, they take selection.
 - `AppCore` owns `WidgetCoordinator`. The visible row drives work with SwiftUI tasks. The gallery
   uses fixed examples and can run in the Settings process without the launcher or live providers.
-  All ten cards are built in. They work with Extensions disabled.
-- A card cannot enable its source. Calendar, Notes and AI keep their own switches and access
-  checks. A disabled card offers setup. Hiding note and chat titles also hides the named items in
+  All seven cards are built in. They work with Extensions disabled.
+- A card cannot enable its source. Notes keeps its own switch. A disabled card offers setup. Hiding note titles also hides the named items in
   Actions. No message body appears on a card.
-- External data belongs to its source. Validate the place, folder, account, meeting occurrence or
+- External data belongs to its source. Validate the place, folder or
   player before applying a result or dispatching an action. A menu keeps its original actions
   while live content refreshes and closes when its source or layout changes.
 
@@ -52,11 +51,8 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 | Card | Data and action |
 | --- | --- |
 | Weather | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
-| Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
 | World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
 | Notes | Open a recent note or Search Notes. The card shows any loaded summaries while it lists Markdown files off the main actor. It refreshes on each appearance and every 30 seconds while visible, without creating a folder or changing the editor. |
-| AI Usage | The [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. Up to four readings use gauges. Larger sets use rows. Hover for reset times and refresh status. Return refreshes without enabling an icon or alerts. |
-| AI Chat Sessions | Open a recent chat or the history list. A speech bubble with dots indicates an active reply. |
 | Now Playing | Follow the current macOS media session, including browser players. Wider cards show progress and supported transport actions. Return toggles playback or opens the source if it offers no toggle. |
 | Network | Download above and upload below a common baseline, in bytes per second. Match 64-bit counters by interface on `en*` links. Virtual tunnels are excluded to avoid double counting. |
 | Memory Usage | Estimate used physical memory from internal pages less purgeable pages, plus wired and compressed pages. Scale by physical memory. |
@@ -101,17 +97,15 @@ A failed request retries after five minutes or on demand. Readings expire after 
 ## Verification
 
 `WidgetTests` covers ordering, layout validation, settings, selection, counters, forecast parsing,
-system media metadata, transport capabilities, progress and usage lifetime. `FormInputTests`
+system media metadata, transport capabilities, and progress. `FormInputTests`
 checks that the nonactivating panels opt into AppKit help tags. For the signed app sweep, use
 scratch content.
 
-1. Try Weather, Agenda and World Clocks at 25/50/25. Move from the first result to the row, type,
-   clear, and let a meeting enter its join window while a favorite is selected. Confirm Return
-   still targets the favorite. Let another meeting become due while the expanded launcher is
-   closed. After Pop to Root, reopening should select Join Meeting. Repeat with a file in slot
+1. Try Weather, Notes and World Clocks at 25/50/25. Move from the first result to the row, type,
+   and clear. Confirm Return still targets the selected favorite. Repeat with a file in slot
    one and verify ⌃X on a card leaves it untouched. Check marked text and inline arguments.
-2. Try Notes, AI Usage, AI Chat Sessions and Now Playing. Toggle title privacy, change folders,
-   disconnect a provider and close a player while its menu is open. Exercise denied and granted
+2. Try Notes and Now Playing. Toggle title privacy, change folders
+   and close a player while its menu is open. Exercise denied and granted
    Automation access, progress, pause and track changes. Switch from Music to a browser and back.
    Check a wide video thumbnail, a live stream, playback at a higher speed and a Store preview.
    Reopen the launcher on the same track and toggle playback. The cover should stay visible

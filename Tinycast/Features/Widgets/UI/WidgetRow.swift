@@ -4,11 +4,8 @@ extension LauncherWidget {
     var symbol: String {
         switch self {
         case .weather: "cloud.sun.fill"
-        case .agenda: "calendar"
         case .worldClocks: "globe"
         case .notes: "text.page.fill"
-        case .aiUsage: "gauge.with.dots.needle.67percent"
-        case .chatSessions: "bubble.left.and.bubble.right.fill"
         case .nowPlaying: "music.note"
         case .network: "arrow.up.arrow.down"
         case .memory: "memorychip"
@@ -19,9 +16,7 @@ extension LauncherWidget {
     var tint: IconTint {
         switch self {
         case .weather, .worldClocks: .cyan
-        case .agenda: .red
         case .notes: .yellow
-        case .aiUsage, .chatSessions: .indigo
         case .nowPlaying: .pink
         case .network: .blue
         case .memory: .purple
@@ -72,7 +67,6 @@ struct WidgetRow: View {
     var body: some View {
         let kinds = active ? Set(slots.map(\.kind)) : []
         let graphs = kinds.filter(\.isGraph)
-        let usage = kinds.contains(.aiUsage)
         let media = kinds.contains(.nowPlaying)
         let notes = kinds.contains(.notes) ? widgets.notesSource : nil
         let place = kinds.contains(.weather) ? widgets.settings.weatherPlace : nil
@@ -96,10 +90,8 @@ struct WidgetRow: View {
             if media { await widgets.observePlayer() }
         }
         .onChange(of: notes) { if notes == nil { widgets.clearNotes() } }
-        .onChange(of: usage, initial: true) { widgets.setUsageVisible(usage) }
         .onChange(of: media) { if !media { widgets.stopPlayer() } }
         .onDisappear {
-            widgets.setUsageVisible(false)
             widgets.stopPlayer()
             widgets.clearNotes()
         }
@@ -160,10 +152,8 @@ private struct WidgetCard: View {
         } else {
             switch kind {
             case .weather: WeatherCard(active: active)
-            case .agenda: AgendaCard()
             case .worldClocks: ClockCard(active: active)
-            case .chatSessions, .notes: RecentItemsCard(kind: kind, span: slot.span)
-            case .aiUsage: UsageCard()
+            case .notes: RecentNotesCard(span: slot.span)
             case .nowPlaying: PlayerCard(active: active, span: slot.span)
             case .network, .memory, .cpu:
                 WidgetGraph(kind: kind, points: widgets.history.points, span: slot.span)

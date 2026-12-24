@@ -53,7 +53,7 @@ These are the things that quietly break the look if changed. Preserve them unles
   `body`. A `.documentWindow` panel is an `AnimatedPanel` and sets its behaviour with `followMotion()`,
   and an `NSAnimationContext` group takes its duration from `Motion.duration(_:)`. So no animation
   site checks the setting itself, and Reduce Motion keeps trimming movement where it did while
-  animations are on. Activity indicators (spinners, `symbolEffect` loaders, the dictation pulse)
+  animations are on. Activity indicators (spinners, `symbolEffect` loaders)
   keep running, because they report work rather than move between states.
 - **A dialog has three independent axes; never let one infer another.** The **icon** (`DialogRequest.symbol`, required) is always the _subject's_ own glyph: a command being confirmed uses its `SystemAction.sfSymbol`, so the Restart dialog shows the same icon as the Restart row. Tone never picks an icon. The **tone** (`DialogTone`: `.neutral` / `.success` / `.danger`) tints only that glyph. The **button** takes its color from `DialogAction.Role` (`.standard` white / `.destructive` red / `.cancel` secondary), so a red-glyph security warning can still carry a plain white button, as "Import executable commands?" does.
 - **Resolve every glyph through `SymbolImage`, not `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those.
@@ -62,7 +62,7 @@ These are the things that quietly break the look if changed. Preserve them unles
 - **Use SwiftUI’s `.help` on the control itself.** The same string supplies the macOS help tag
   and accessibility hint. AppKit handles placement, wrapping and dismissal outside the view tree.
   Set `allowsToolTipsWhenApplicationIsInactive` during setup on nonactivating panels that need
-  help tags. The palette, Notes, dialogs and Camera opt in so hovering works while another app
+  help tags. The palette, Notes and dialogs opt in so hovering works while another app
   is active. Keep labels short and update them with the action, such as Play or Pause.
 - **A transient readout is a HUD, not a dialog.** `VolumeHUDController`'s box is volume and mute only, since that one needs an actual level and number; the room just entered is `RoomHUDController`'s pill, which names its subject; every other success or info confirmation goes through `MessageHUDController`'s pill, whose leading glyph _is_ its `DialogTone`. The message pill has no subject to name, so the icon rule above does not apply to it, and that mapping stays file-scoped so nothing can reach for it when building a `DialogRequest`. A new HUD means a new controller, not a second shape bolted onto an existing one.
 - **Glass is for floating controls, with dialogs as the deliberate modal exception.** The action capsule, menu circle and `PopoverMenu` use it inside the palette; dialogs apply one system `.glassEffect(.regular)` to their root surface. Dialog buttons stay matte so their roles remain legible. Every HUD keeps the lighter `panelScrim` → `GlassEffectView()` → `clipShape` recipe.
@@ -79,7 +79,7 @@ Add a token rather than a magic number when introducing a new value.
 ### Interface Size (`InterfaceMetrics`)
 
 `AppSettings.interfaceSize` scales the palette and the surfaces that float with it: the ⌘K menu, the
-extension list panel, Quick Actions, dialogs and HUDs. The onboarding window uses the expanded
+extension list panel, dialogs and HUDs. The onboarding window uses the expanded
 palette dimensions for the chosen size, limited to the available screen space. Its content uses
 standard metrics, as do Settings, Support, About and Notes.
 
@@ -186,24 +186,11 @@ panel, the shortcut-recorder callout and the Notes switcher, and `menuRow` is de
 `dialogIcon 32` · `hudWidth 200` ·
 `hudHeight 100` · `volumeTrackHeight 6` · `volumeReadout 38`
 
-The opt-in Dictation capsule adds `dictationPanel 144×44`, with 2pt waveform bars separated by 3pt.
-
 Notes adds `noteWindow 440×180` (opening size on a first run, and the floor), `noteWindowMaxHeight 860`,
 `noteTitlebar 44`, `noteTitleInset 120`, `noteEditorInset 16`, `noteSearchHeight 34`,
 `noteFooterHeight 28`, `noteGlyph 16`, `noteEmptyGlyph 28`, and `noteHeadingMenu 220×159`.
 
-AI Chat adds `aiChatWindow 960×660` (opening size), `aiChatWindowMinimum 680×440`, a sidebar of
-`aiChatSidebarMinimum 240`–`aiChatSidebarMaximum 340`, `aiChatDetailMinimum 440`,
-`aiChatReadingWidth 960` for the transcript and composer column, a composer of at most
-`aiChatComposerMaxLines 15` lines or `aiChatComposerHeightFraction 0.30` of the pane,
-`aiChatComposerControl 28` for every control on its row and `aiChatComposerGlyph 16` for their glyph
-slot, `chatContextGauge 14` for the composer's context ring, and `chatContextCard 300` for the card it
-raises on hover. The row's glyphs are `Typography.composerSymbol`; Send's arrow is `composerSend` and
-Stop's square `composerStop`.
-
-The AI Providers panel adds `aiProvidersPanel 840×520` (the height is its two columns', stated so
-that selecting a longer provider never resizes the panel), `aiProvidersList 262`, `aiUsageBar 110`
-and `aiVariableName 170`. `segmentLabelInset 13` is what the system leaves either side of a
+`segmentLabelInset 13` is what the system leaves either side of a
 segment's label once a segmented control has settled.
 
 `keyCap` sizes the palette's keycap chips; `recorderKeyCap` (both size and radius) is the intentionally-smaller Settings shortcut-recorder chip.
@@ -244,17 +231,11 @@ shipped. Light is the same stop with the ink inverted, and is the only column op
 | `cardStroke`      | white 0.10     | black 0.10     | settings/calc card border + inset dividers        |
 | `noteText`        | white 0.90     | black 0.85     | Notes body text                                   |
 | `dropGuide`       | white 0.35     | black 0.35     | the palette's drop guides while dragging          |
-| `composerSend`    | white 0.92     | black 0.92     | AI Chat's Send disc                               |
 
 `panelScrim` is the ramp's inverse (it darkens the dark surface and lightens the light one), so it
-is an `adaptive` pair, not a `ramp`. So is `composerSendInk`, black 0.85 on the dark disc and white
-on the light one.
+is an `adaptive` pair, not a `ramp`.
 `brand`, `primaryAction`, `destructive`, `success` and `dropGuideArmed` are fixed hues and adapt on
 their own.
-`Theme.Colors.Syntax` holds the code-colouring palette AI Chat paints into a fenced block: `keyword`,
-`string`, `number`, `comment`, `type`, `function`, `constant`, `attribute`, `property`, `inserted`
-and `deleted`. Each is an `adaptive` pair, a bright hue on the dark surface and a deeper one on the
-light, and it is the only place a syntax colour is chosen.
 
 Beyond these, `.secondary`/`.tertiary` foreground styles are fine for SF Symbols (they resolve against
 the environment's appearance). **Selection always beats hover** when a row is both.
@@ -357,35 +338,6 @@ title. Its hover buttons are hidden from accessibility so those actions are anno
 
 ---
 
-## AI Chat window
-
-Source: `Features/AI/UI/AIChatSplitViewController.swift`, `AIChatDetailView.swift`.
-
-AI Chat is a titled window built the way Settings is, not a palette sibling like Notes: a real
-`NSSplitViewController` whose sidebar item takes the system sidebar material, a unified toolbar with
-an inline title, and native `List`, `Menu` and context menus. Nothing about it scales with Interface
-Size. The composer is untinted Liquid Glass at `Radius.dialog`, stacked under the transcript so nothing
-scrolls behind it, with its controls on one row inside the glass, and its glass on a background layer
-rather than the box. The row's controls are stock `Menu`s and buttons wearing one face: bare at rest,
-a `controlSurface` fill at `Radius.barControl` under the pointer. Send is a solid disc in
-`Colors.composerSend` with a `composerSendInk` arrow, the row's one strong mark.
-The title bar keeps the system's own toolbar band, as any document window's does. The context card
-the gauge raises on hover is glass over a solid `windowBackgroundColor`, because it rises over
-transcript text, and sits in the transcript's own frame at its bottom edge, so no window size can
-push it off screen. A reply's choices are frosted capsules, centred, that rise out of the composer's
-top edge. Find marks words in `Colors.findMatch` / `findCurrent`, the system yellow, with
-`findCurrentInk` black on the solid one in both appearances. Transcript lines sit
-`spacing.chatLine 4` apart on both surfaces. A source chip is a frosted capsule like a choice, led
-by a `chatSourceBadge 18` number disc. Jump to Latest is a `chatJumpToLatest 30` arrow disc at the
-transcript's bottom edge. The transcript itself is the palette's `ChatTranscriptView`
-with `surface: .window`, which leaves out `edgeDissolve` and `thinScrollbar` (both are measured
-against the palette's bars) and caps the column at `aiChatReadingWidth`, centred. Its gutter sits
-outside that cap, as the composer's does, so a reply, its code blocks and the composer share both
-edges; a window reply takes no inset of its own, while the palette keeps `spacing.sm` to line up
-with its header's chevron.
-
----
-
 ## The edge dissolve
 
 Source: `DesignSystem/Scrolling/EdgeDissolve.swift`.
@@ -441,8 +393,8 @@ feature lists use the same plain symbols as Clipboard History.
 - **Glyph.** Semibold, `.rounded` design, white, one tone. The `.fill` variant whenever one exists,
   scaled so its longer side is 60% of the tile. The tile pins `.light`, so a glyph that swaps in Dark
   (`face.smiling.inverse`) keeps one look.
-- **Tint.** One of the 13 `IconTint`s, chosen by feature: every Notes icon is yellow, every Calendar
-  icon red. Red also marks an action that ends or deletes something. Two sidebar neighbours never share
+- **Tint.** One of the 13 `IconTint`s, chosen by feature: every Notes icon is yellow. Red
+  marks an action that ends or deletes something. Two sidebar neighbours never share
   one. The values live only in `Theme.IconTile.fill(_:)`, fixed in both appearances.
 - **Style.** General → Appearance → **Icon style** (`AppSettings.iconStyle`, `.system` by default)
   either follows System Settings → Appearance → **Icon & widget style** or keeps Default's colours.
@@ -461,17 +413,17 @@ feature lists use the same plain symbols as Clipboard History.
   `SettingsTab.quicklinks.tint` for a quicklink, `.windowManagement` for window commands, layouts and
   rooms, `.extensions` for an extension's icon override. There is no colour to choose.
   `AppEntry.iconSource` turns either kind into `EntryIcon.tile` for the launcher.
-- **Feature lists.** Chat History, Calculator History, Quicklinks, Custom Commands, Snippets and
+- **Feature lists.** Calculator History, Quicklinks, Custom Commands, Snippets and
   Switch Room use `ResultRowSymbol`. It draws the same plain `IconCache.symbolIcon` as Clipboard
   History and preserves the symbol chosen for each item. Inline argument icons match the list
   they belong to. Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw
   the symbol with no tile.
 - **Settings list rows** draw a tile through `SettingsSymbolTile`: `.row` at an app icon's body size
   so it matches the app icons in other lists, `.feature` at a feature switch's size for a row with a
-  subtitle. A Settings list of user-made items, window commands or quick actions draws the same
+  subtitle. A Settings list of user-made items, or window commands draws the same
   symbol and tint as the launcher row; a custom command or quicklink row has no subtitle. The
-  Permissions pane's rows are `.feature`: Accessibility takes the Permissions tab's tint, Full Disk
-  Access gray, and Calendars and Microphone the Calendar and Dictation tabs' tints. iCloud Sync gives a
+  Permissions pane's rows are `.feature`: Accessibility takes the Permissions tab's tint, and Full Disk
+  Access gray. iCloud Sync gives a
   row for a whole feature that feature's tab icon, and a row for part of one its own symbol in that
   feature's tint; General settings are gray. The Backup pane's checkbox grids follow the same rule.
 - **Vector only.** `IconCache` cannot draw the rounded design off-main, so `AppIconView` draws
@@ -490,14 +442,14 @@ feature lists use the same plain symbols as Clipboard History.
 ## Rows, selection, hover
 
 Source: `Launcher/UI/LauncherList.swift`, `Clipboard/UI/ClipboardView.swift`,
-`FileSearch/UI/FileSearchList.swift`, `Uninstall/UI/UninstallView.swift`.
+`FileSearch/UI/FileSearchList.swift`.
 
 All lists share one row grammar so launcher and clipboard look identical:
 
 - `HStack(spacing: lg)`: leading 26pt icon/thumbnail, title (`.body`, `lineLimit(1)`), optional trailing keycaps/kind label, `Spacer`. Insets: `.horizontal md`, `.vertical sm`.
-- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
+- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
 - Clipboard thumbnails use `IconCache.appIconExtent` within that slot. Both plain and styled [symbol tiles](#icon-pack) draw at an app icon's body size.
-- Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow`, `ClipboardRow` and `UninstallRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
+- Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow` and `ClipboardRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
 - **Hover state lives on the row**, not the list, so a mouse sweep repaints only the rows entering/leaving (a list-level hover rebuilds every row per move; don't do that).
 - **Hover is armed by pointer movement, not by the pointer's position** (`armedHover`, `Palette/HoverArming.swift`). A palette shown under a resting pointer lights nothing, and keys or a scroll drop the highlight until the pointer moves clear of the slop radius around where it stood; a row must never light up because it _slid under_ a still pointer. Two measured facts the rule rests on: SwiftUI fires hover phases for rows arriving under a stationary pointer, but **not** for a lit row that merely shifts, so `PaletteState.hoverDisarmToken` clears what is already lit; and a wheel gesture ends with a mouse-moved event carrying no displacement, so _event type is not evidence the pointer moved_. `PaletteNavigationTests` pins both halves.
 - **Scroll moves only on keyboard nav/reset**, driven by a `ScrollIntent` (`DesignSystem/Scrolling/ScrollIntent.swift`); mouse selection targets a visible row and never yanks scroll. `.top` scrolls to the origin anchor that `scrollOriginAnchor()` installs: a zero-height overlay applied to the scrolled content _after_ its padding, so it marks offset 0 without joining the layout and the restored origin is exact (targeting the first row instead leaves the top padding hidden under the header); it is restated when the header's inset settles after mount, which moves the resting offset. A `.follow` that lands on flat index 0 restores the origin instead, so that row's section header comes back into view. A reset lands on the screen's `landingSelection` through `RootPaletteView.land()`: row 0 takes `.top`; a later row takes `.center`, which brings a row the lazy stack has not built in by id, centres it once its frame is measured and then lets go (restated, like `.top`, when the inset settles). One intent state serves every mode; they never coexist.
@@ -506,7 +458,7 @@ All lists share one row grammar so launcher and clipboard look identical:
 
 ### Section headers
 
-All six palette lists (App Launcher, Clipboard, Emoji, File Search, Calculator History, Uninstall) render category labels
+All five palette lists (App Launcher, Clipboard, Emoji, File Search, Calculator History) render category labels
 through one shared **`SectionHeader`** (`.subheadline.medium`, secondary, `Features/Launcher/UI/SectionHeader.swift`).
 The launcher shows a single "Results" header over search matches, and per-kind sections
 (Favorites / Applications / System Settings / Commands) for the empty query; clipboard/history use
@@ -653,9 +605,8 @@ alike.
   outcome lands at a glance before the sentence is read. Auto-dismisses after
   `Duration.messageHUD` (2.4s), longer than the volume box, since a sentence needs reading time and a
   level only needs a glance; and a repeat call replaces rather than stacks.
-- **The same pill reports work still running**, through `showProgress(message:onCancel:)`: a Quick Action set to
-  replace has no panel to watch the answer arrive in, so the pill says `Fixing Grammar…` in its place
-  and the result message replaces it when the model is done. Its leading mark is a spinner rather
+- **The same pill reports work still running**, through `showProgress(message:onCancel:)`: work with no
+  panel to watch says what it is doing in the pill, and the result message replaces it when done. Its leading mark is a spinner rather
   than a tone, which is why `MessageHUDView.Accessory` exists: a tone says how something _went_, and
   nothing has gone anywhere yet. When `onCancel` is provided, hovering over the pill lights it up,
   turns the spinner into an `xmark`, and clicking anywhere on the pill cancels the in-flight task.
@@ -719,18 +670,6 @@ Motion is `Theme.RoomMotion.glide` for a card that changes place, a fade for one
 leaves, and `fadeIn`/`fadeOut` for the panels; Reduce Motion, or **Show animations** off, removes all of it. See
 [features/window-rooms.md](features/window-rooms.md#the-preview).
 
-## The camera preview panel
-
-`CameraPanel` is the third borderless surface, beside the dialog and the notes panel. It takes
-the same recipe (`panelScrim`, then `GlassEffectView`, then the clip) and the same optical lift a
-dialog takes, but sits at `.floating` rather than `.dialog` so a failure report still lands on
-top of it.
-
-`AVCaptureVideoPreviewLayer` is hosted in one `NSViewRepresentable` and nothing else; the title,
-countdown and buttons around it are Tinycast's own. Its buttons are a **deliberate copy** of
-`DialogButton` rather than a share: the dialog owns its button, and a preview that had to move with
-it would couple two unrelated surfaces.
-
 ## Dialog accessories
 
 A dialog carries at most one control beyond its buttons, and `DialogAccessory` makes that structural
@@ -741,7 +680,7 @@ choice checked and filled with `selection` while the list has focus. A prompt of
 `dialogCompactWidth`, and a lone unnamed argument drops its label. `DialogPanel.handlesArrowKeys`
 is set from `DialogAccessory.claimsArrowKeys`, so the slider steps on ←/→ while snippet argument
 text fields keep their caret, and `acceptsLineBreaks` from the accessory of the same name, so only
-Edit Entry's `dialogTextHeight` text area takes ↵. Create Event uses the launcher form instead.
+Edit Entry's `dialogTextHeight` text area takes ↵.
 
 The first text field or text view takes focus from `DialogController.windowDidBecomeKey`, never from
 the view. A snippet prompt that opens on an options list sets `SnippetArgumentsState.focusedIndex`
@@ -788,7 +727,7 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   opens tight around its labels and widens the first time its selection changes, under the pointer,
   and its own idea of its width shifts a few points with it. The wrapper pins each segment to its
   label plus `segmentLabelInset` and reports its size from those widths. A segmented `Picker` that is
-  redrawn right after it appears, like the Providers panel's page control, settles before it is seen.
+  redrawn right after it appears settles before it is seen.
 - **A control placed directly on an editor panel's glass loses its accent colour.** Inside a grouped
   `Form` row it keeps it. A panel with such a control asks for
   `settingsEditorPanelSurface(controlsOnGlass: false)`, which draws the same glass behind the content.
@@ -818,14 +757,12 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   Back/Forward chevrons. `SettingsWindowChrome` installs _before_ the content mounts: the bridged toolbar
   restores the title flags it mounted over, so a later `titleVisibility = .visible` is undone on the
   first navigation.
-- **Settings and AI Chat are the windows that keep the system titlebar.** `AppWindowController` builds
+- **Settings is the window that keeps the system titlebar.** `AppWindowController` builds
   every window with `titlebarAppearsTransparent = true`, which opts the titlebar out of the system's
-  glass band; `SettingsWindowChrome.install(in:)` and `AIChatWindowChrome.install(in:)` set it back to
-  `false`, so the band and its scroll edge effect are drawn by AppKit as a pane's `Form` or the
-  transcript scrolls under it. `.fullSizeContentView` and `titlebarSeparatorStyle = .none` stay; the
-  content still runs under the bar, and a hairline would split the surface the band unifies. Both also
-  clear `isMovableByWindowBackground`: stock Settings isn't dragged by its content, and a drag across a
-  transcript selects text. Onboarding, Updates, Support and Command Output keep the transparent
+  glass band; `SettingsWindowChrome.install(in:)` sets it back to `false`, so
+  the band and its scroll edge effect are drawn by AppKit as a pane's `Form` scrolls under it. `.fullSizeContentView` and `titlebarSeparatorStyle = .none` stay; the
+  content still runs under the bar, and a hairline would split the surface the band unifies. It also
+  clears `isMovableByWindowBackground`: stock Settings isn't dragged by its content. Onboarding, Updates, Support and Command Output keep the transparent
   titlebar they were tuned for. Never hand-draw a header band; a main surface takes the system's
   material, not `glassEffect`.
 - `SettingsComponents.swift` holds only what more than one pane or editor needs: **`SettingsRow`**,
@@ -834,7 +771,7 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   **`FeatureSwitchSection`** (a feature's master switch plus its launcher-visibility companion),
   **`SettingsFilterField`** (the filter row above a long list), and the
   Settings editor header, fields and surface. `ModalActionButtonStyle.swift` keeps every borderless surface's actions on one
-  implementation: dialogs, Settings editors, the camera footers and the Quick Action panel.
+  implementation: dialogs and Settings editors.
 - **A Settings editor borrows the dialog language, not its job.** `SettingsEditorPresenter` hosts the
   existing form in an activating, transparent child `NSPanel`, with the same `panel 26` Liquid Glass
   surface, native `.documentWindow` entrance and matte action buttons. AppKit gives this activating

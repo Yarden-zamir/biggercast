@@ -141,26 +141,11 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
 - **Turn off "always on top".** Most people want Notes to float. ([#670](https://github.com/abue-ammar/tinycast/issues/670))
 - **Collect everything you copy into a note (AutoPaste).** ([#307](https://github.com/abue-ammar/tinycast/issues/307))
 
-## AI and dictation
+## AI, dictation, calendar, camera and uninstall
 
-- **Send your selected text or file to AI on its own.** macOS often won't share the selection.
-  ([#1420](https://github.com/abue-ammar/tinycast/issues/1420), [#415](https://github.com/abue-ammar/tinycast/issues/415))
-- **Send prompts with ⌘↵.** ([#1377](https://github.com/abue-ammar/tinycast/issues/1377))
-- **Different default models for Quick AI and AI Chat.** They are one feature with two sizes.
-  ([#1108](https://github.com/abue-ammar/tinycast/issues/1108))
-- **Open and close Quick AI with the main shortcut.** **Instead:** give Quick AI its own shortcut.
-  ([#1356](https://github.com/abue-ammar/tinycast/issues/1356))
-- **More command-line AI tools (like Pi Coding Agent).** Providers can block these tools at any
-  time, so they may stop working. ([#929](https://github.com/abue-ammar/tinycast/issues/929), [#1610](https://github.com/abue-ammar/tinycast/issues/1610))
-- **Voice control, screen reading, or AI command suggestions.** Tinycast won't become a Siri-style
-  assistant. ([#1550](https://github.com/abue-ammar/tinycast/issues/1550), [#1151](https://github.com/abue-ammar/tinycast/issues/1151), [#1145](https://github.com/abue-ammar/tinycast/issues/1145))
-- **AI-powered "smart" search.** Search stays fast and on-device. ([#1574](https://github.com/abue-ammar/tinycast/issues/1574), [#1528](https://github.com/abue-ammar/tinycast/issues/1528), [#1114](https://github.com/abue-ammar/tinycast/issues/1114))
-- **Old Raycast AI chats on import.** Raycast doesn't share that data. ([#1286](https://github.com/abue-ammar/tinycast/issues/1286))
-- **Quick Action results inside the palette, or a preview that stays open.** **Instead:** copy the
-  result with its copy button. ([#1360](https://github.com/abue-ammar/tinycast/issues/1360), [#1023](https://github.com/abue-ammar/tinycast/issues/1023))
-- **A proxy setting.** ([#430](https://github.com/abue-ammar/tinycast/issues/430))
-- **Your own dictation models or a personal word list.** Tinycast is not a dictation app.
-  ([#1529](https://github.com/abue-ammar/tinycast/issues/1529), [#1332](https://github.com/abue-ammar/tinycast/issues/1332))
+- **This fork removed them.** It is a launcher: moving between apps, running scripts and programs, and
+  managing windows. Upstream Tinycast still has all five.
+- **AI-powered "smart" search.** Search stays fast and on-device.
 
 ## Raycast extensions
 
@@ -169,7 +154,6 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
   shortcuts (like Tab) win over an extension's. Our future is native Tinycast extensions.
   ([#1592](https://github.com/abue-ammar/tinycast/issues/1592), [#1585](https://github.com/abue-ammar/tinycast/issues/1585), [#1557](https://github.com/abue-ammar/tinycast/issues/1557), [#1561](https://github.com/abue-ammar/tinycast/issues/1561), [#1541](https://github.com/abue-ammar/tinycast/issues/1541), [#1520](https://github.com/abue-ammar/tinycast/issues/1520), [#1495](https://github.com/abue-ammar/tinycast/issues/1495), [#1452](https://github.com/abue-ammar/tinycast/issues/1452), [#1341](https://github.com/abue-ammar/tinycast/issues/1341), [#1129](https://github.com/abue-ammar/tinycast/issues/1129), [#976](https://github.com/abue-ammar/tinycast/issues/976), [#672](https://github.com/abue-ammar/tinycast/issues/672), [#664](https://github.com/abue-ammar/tinycast/issues/664), [#660](https://github.com/abue-ammar/tinycast/issues/660),
   [#1121](https://github.com/abue-ammar/tinycast/issues/1121), [#1200](https://github.com/abue-ammar/tinycast/issues/1200), [#1397](https://github.com/abue-ammar/tinycast/issues/1397))
-- **Let extensions use Tinycast's AI.** ([#1462](https://github.com/abue-ammar/tinycast/issues/1462))
 - **⚠️ Locking extensions down.** An extension can do anything you can do on your Mac. **Install only
   extensions you trust.** ([#946](https://github.com/abue-ammar/tinycast/issues/946))
 
@@ -180,7 +164,6 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
 - **Interface Size for the Settings window.** It sizes the palette only. ([#931](https://github.com/abue-ammar/tinycast/issues/931))
 - **A switch to hide every item.** You can already turn almost every feature off. ([#791](https://github.com/abue-ammar/tinycast/issues/791))
 - **Filter apps by shortcut, a "?" jump to settings, or no sidebar headings.** ([#978](https://github.com/abue-ammar/tinycast/issues/978), [#1391](https://github.com/abue-ammar/tinycast/issues/1391), [#1142](https://github.com/abue-ammar/tinycast/issues/1142))
-- **Hide the calendar colour dot, or more meeting filters.** ([#1063](https://github.com/abue-ammar/tinycast/issues/1063), [#1576](https://github.com/abue-ammar/tinycast/issues/1576))
 
 ## Hotkeys
 
@@ -195,8 +178,6 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
 - **A timer, focus sessions, a flight tracker or confetti.** ([#1179](https://github.com/abue-ammar/tinycast/issues/1179), [#1025](https://github.com/abue-ammar/tinycast/issues/1025), [#1007](https://github.com/abue-ammar/tinycast/issues/1007), [#992](https://github.com/abue-ammar/tinycast/issues/992))
 - **Brightness and volume for external monitors.** ([#1193](https://github.com/abue-ammar/tinycast/issues/1193))
 - **Fix accidental capitals as you type.** ([#1387](https://github.com/abue-ammar/tinycast/issues/1387))
-- **Type into Translate with auto direction.** ([#1032](https://github.com/abue-ammar/tinycast/issues/1032))
-- **The camera inside the palette.** It stays in its own window. ([#1578](https://github.com/abue-ammar/tinycast/issues/1578))
 - **Spelling suggestions in Define Word.** ([#1551](https://github.com/abue-ammar/tinycast/issues/1551))
 - **File Search extras:** Finder tags, folder search inside Finder or Open dialogs, Tab into a
   folder, and play controls for audio and video. File Search finds files, and that's all. ([#1001](https://github.com/abue-ammar/tinycast/issues/1001), [#326](https://github.com/abue-ammar/tinycast/issues/326), [#1125](https://github.com/abue-ammar/tinycast/issues/1125), [#685](https://github.com/abue-ammar/tinycast/issues/685), [#683](https://github.com/abue-ammar/tinycast/issues/683))

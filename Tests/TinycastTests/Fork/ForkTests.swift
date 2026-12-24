@@ -6,13 +6,13 @@ import Testing
 /// What keeps an upstream merge from turning the fork back into upstream. See docs/fork.md.
 struct ForkTests {
     @Test func theUpdateFeedReadsTheForkNotUpstream() {
-        #expect(ReleaseFeed.repository == "Yarden-zamir/tinycast")
+        #expect(ReleaseFeed.repository == "Yarden-zamir/biggercast")
     }
 
     @MainActor
     @Test(arguments: [
         ("https://github.com/abue-ammar/tinycast/releases/download/v99.0.0/Tinycast-99.0.0.zip", false),
-        ("https://github.com/Yarden-zamir/tinycast/releases/download/v99.0.0/Tinycast-99.0.0.zip", true)
+        ("https://github.com/Yarden-zamir/biggercast/releases/download/v99.0.0/Tinycast-99.0.0.zip", true)
     ])
     func onlyAForkReleaseCachedOnDiskIsOffered(_ assetURL: String, _ offered: Bool) throws {
         let directory = try ScratchDirectory("fork-update-cache")

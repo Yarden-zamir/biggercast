@@ -2,7 +2,6 @@ import Foundation
 
 struct WidgetNavigation: Equatable {
     let slots: [WidgetLayout.Slot]
-    let meetingID: String?
     var isPoppedToRoot = false
 
     static func canEnter(
@@ -16,14 +15,12 @@ struct WidgetNavigation: Equatable {
     }
 
     var firstResult: Int { slots.isEmpty ? 0 : 1 }
-    var firstEntry: Int { firstResult + (meetingID == nil ? 0 : 1) }
 
     func selection(after previous: Self, at index: Int, count: Int) -> Int {
         if previous.isPoppedToRoot { return Self.landing(hasWidgets: !slots.isEmpty, count: count) }
         guard count > 0 else { return 0 }
         if index < previous.firstResult { return 0 }
-        if index < previous.firstEntry { return min(firstResult, count - 1) }
-        return min(firstEntry + index - previous.firstEntry, count - 1)
+        return min(firstResult + index - previous.firstResult, count - 1)
     }
 
     func card(after previous: Self, selected: LauncherWidget?) -> LauncherWidget? {

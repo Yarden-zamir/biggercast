@@ -24,19 +24,10 @@ enum SettingsAction: Codable, Sendable {
     case runWindowLayout(UUID)
     case deleteWindowLayout(UUID)
     case deleteCustomWindowSize(UUID)
-    case deleteCustomQuickAction(UUID)
     case setShortcut(HotKeyAction, HotKeyBinding?)
     case clearClipboardHistory
     case rebuildFileIndex
     case refreshFileAccess
-    case reloadCalendar
-    case downloadDictationModel(DictationModel)
-    case removeDictationModel(DictationModel)
-    case cancelDictationDownload
-    case refreshDictationModels
-    case refreshInstalledAI(InstalledAIKind)
-    case installedAILaunchChanged(InstalledAIKind)
-    case discardUnsavedMCPServer(UUID)
     case setSettingsFile(SettingsFileChange)
     case setExtensionAppearance(String, ExtensionAppearance?)
     case setExtensionBackground(ExtensionCommandRef, Bool)

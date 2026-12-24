@@ -67,12 +67,6 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Tinycast uses automation for system actions you run and to show and control playback when you connect Music or Spotify.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Tinycast shows a camera preview so you can check yourself, and take a photo to the clipboard.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Tinycast records audio only while you use Dictation, to transcribe it on your Mac.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Tinycast accesses your events to show your schedule and let you join meetings.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Tinycast lets extensions you run read and edit your reminders.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

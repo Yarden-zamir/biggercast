@@ -2,7 +2,7 @@
 # Merges upstream main into a branch off fork main and opens a pull request. See docs/fork.md.
 set -euo pipefail
 
-FORK="Yarden-zamir/tinycast"
+FORK="Yarden-zamir/biggercast"
 UPSTREAM_URL="${TINYCAST_UPSTREAM_URL:-https://github.com/abue-ammar/tinycast.git}"
 SUBJECT="chore(sync): merge abue-ammar/tinycast main"
 push=true

@@ -31,3 +31,4 @@ When the check fails, delete everything the row lists, then the row.
 
 | Migration | Repairs | Delete with it |
 | --------- | ------- | -------------- |
+| `RemovedFeatureSettingsMigration` | Fork: drops the `ai`, `quickActions`, `dictation` and `calendar` sections from `settings.json` | its call in `AppCore.start()`, `RemovedFeatureSettingsMigrationTests`, their rows in `testing.md`. No upstream release ever contains it, so the check never fails for it: delete it by hand once every Mac runs a build from after December 2026 |

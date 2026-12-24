@@ -3,6 +3,9 @@ import Testing
 
 @testable import Tinycast
 
+/// The least a delivery target can be: a plain AppKit text view.
+private final class EditorTextView: NSTextView, InjectableTextView {}
+
 extension SnippetsTests {
     @Test(
         arguments: [
@@ -19,7 +22,7 @@ extension SnippetsTests {
         _ text: String, _ selection: NSRange, _ keyword: String?, _ length: Int,
         _ expected: TextReplacementPolicy.KeywordState
     ) {
-        let field = ComposerTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
+        let field = EditorTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
         field.string = text
         field.setSelectedRange(selection)
 
@@ -38,7 +41,7 @@ extension SnippetsTests {
         _ text: String, _ range: NSRange, _ insertion: String, _ offset: Int?, _ expected: String,
         _ caret: Int
     ) {
-        let field = ComposerTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
+        let field = EditorTextView(frame: NSRect(x: 0, y: 0, width: 320, height: 120))
         field.string = text
         field.setSelectedRange(NSRange(location: NSMaxRange(range), length: 0))
 

@@ -120,9 +120,6 @@ struct PaletteShortcutTests {
     }
 
     @Test(arguments: [
-        Chord(
-            testDescription: "⌘J continues Quick AI in AI Chat", key: "j", command: true,
-            expected: .continueInChat),
         Chord(testDescription: "⌘N starts a new one", key: "n", command: true, expected: .newItem),
         Chord(
             testDescription: "⇧⌘N is not the new-item chord", key: "n", command: true, shift: true,
@@ -169,7 +166,7 @@ struct PaletteShortcutTests {
     }
 
     @Test(arguments: [
-        PaletteShortcut.commandDelete, .delete, .deleteAll, .pin, .favoriteSlot(0), .continueInChat,
+        PaletteShortcut.commandDelete, .delete, .deleteAll, .pin, .favoriteSlot(0),
         .newItem, .settings, .copyCalculation
     ])
     func theCompactBarAlsoActsOn(_ shortcut: PaletteShortcut) {
@@ -187,7 +184,7 @@ struct PaletteShortcutTests {
 
     @Test(arguments: [
         PaletteShortcut.commandDelete, .pasteFile, .quit, .forceQuit, .hideApp, .restart, .pin,
-        .favoriteSlot(0), .continueInChat
+        .favoriteSlot(0)
     ])
     func anOpenMenuStaysOpenFor(_ shortcut: PaletteShortcut) {
         #expect(!shortcut.closesMenu)

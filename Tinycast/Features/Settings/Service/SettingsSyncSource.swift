@@ -82,10 +82,6 @@ final class SettingsSyncSource: SyncSource {
             return [.hyperKey]
         case .launcherShortcut:
             return isModifier(value) ? [.modifierShortcuts] : []
-        case .dictationShortcut:
-            guard value.string != nil else { return [] }
-            feature = .pane(.dictation)
-            usesModifier = isModifier(value)
         case .windowLayouts, .windowRooms, .customWindowSizes:
             guard let items = value.items, !items.isEmpty else { return [] }
             feature = .pane(.windowManagement)
@@ -114,8 +110,6 @@ final class SettingsSyncSource: SyncSource {
         case .systemSettings: return .pane(.systemSettings)
         case .builtInCommands: return .pane(.commands)
         case .quicklinkCommands: return .pane(.quicklinks)
-        case .aiCommands: return .pane(.ai)
-        case .quickActionCommands: return .pane(.quickActions)
         case .fileSearchCommands: return .pane(.fileSearch)
         case .notesCommands: return .pane(.notes)
         case .snippetsCommands: return .pane(.snippets)
@@ -123,7 +117,6 @@ final class SettingsSyncSource: SyncSource {
         case .windowManagementCommands: return .pane(.windowManagement)
         case .clipboardCommands: return .pane(.clipboard)
         case .emojiCommands: return .pane(.emoji)
-        case .calendarCommands: return .pane(.calendar)
         default: return nil
         }
     }

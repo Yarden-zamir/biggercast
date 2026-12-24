@@ -18,13 +18,6 @@ extension WidgetCoordinator {
         AppLauncher.launch(url)
     }
 
-    func showMeeting(_ meeting: MeetingEvent) {
-        guard let current = agenda.first(where: { $0.id == meeting.id && $0.start == meeting.start }) else {
-            return
-        }
-        core.calendarCoordinator.showDetails(of: current)
-    }
-
     func showNote(_ id: NoteID, in folder: URL) {
         guard settings.notesEnabled, folder == notesFolder, notes.contains(where: { $0.id == id }) else {
             return
@@ -34,11 +27,6 @@ extension WidgetCoordinator {
     }
 
     var notesFolder: URL { core.notesStore.notesDirectory }
-
-    func showChat(_ id: UUID) {
-        guard chats.contains(where: { $0.id == id }) else { return }
-        core.quickAICoordinator.continueInChat(id: id)
-    }
 
     func copyTime(_ zone: TimeZone) {
         let text = CalcTimeZone.clockString(Date(), zone: zone, calendar: .current)
@@ -58,17 +46,12 @@ extension WidgetCoordinator {
         case .weather:
             if weatherFailed { return String(localized: "Retry") }
             return capacity(kind) == 1 ? String(localized: "Next Hour") : String(localized: "Next Page")
-        case .agenda:
-            return capacity(kind) == 1 && !agenda.isEmpty
-                ? String(localized: "Show Details") : CommandID.mySchedule.name
         case .worldClocks:
             if let city = visible(layout.zones, for: kind).first.flatMap(TimeZone.init(identifier:)) {
                 return String(localized: "Copy Time") + " · " + CalcTimeZone.label(for: city)
             }
             return String(localized: "Copy Time")
         case .notes: return notesFailed ? String(localized: "Retry") : CommandID.searchNotes.name
-        case .aiUsage: return hasUsageProvider ? String(localized: "Refresh") : SettingsTab.ai.title
-        case .chatSessions: return String(localized: "Chat History")
         case .nowPlaying:
             switch player {
             case .loading: return String(localized: "Loading…")
@@ -90,25 +73,12 @@ extension WidgetCoordinator {
         switch kind {
         case .weather:
             if weatherFailed { retryLoad(kind) } else { page(kind, by: 1) }
-        case .agenda:
-            if capacity(kind) == 1, let meeting = visible(agenda, for: kind).first {
-                showMeeting(meeting)
-            } else {
-                core.calendarCoordinator.showSchedule()
-            }
         case .worldClocks:
             if let zone = visible(layout.zones, for: kind).first.flatMap(TimeZone.init(identifier:)) {
                 copyTime(zone)
             }
         case .notes:
             if notesFailed { retryLoad(kind) } else { core.launcherCoordinator.runCommand(.searchNotes) }
-        case .aiUsage:
-            if !hasUsageProvider {
-                showSettings(.ai)
-            } else {
-                core.planUsageCoordinator.refresh()
-            }
-        case .chatSessions: core.quickAICoordinator.showHistory()
         case .nowPlaying: performPlayerAction(player, .toggle)
         case .cpu, .memory, .network: openApp("com.apple.ActivityMonitor")
         }
@@ -159,22 +129,15 @@ extension WidgetCoordinator {
                     action()
                 })
         }
-        let target = kind == .agenda ? visible(agenda, for: kind).first : nil
         add(primaryTitle(kind), kind.symbol, shortcut: "↵") {
             if kind == .nowPlaying {
                 self.performPlayerAction(snapshot, .toggle)
-            } else if let target, self.capacity(kind) == 1 {
-                self.showMeeting(target)
             } else {
                 self.activate(kind)
             }
         }
         if source.setup == nil {
             switch kind {
-            case .agenda where capacity(kind) > 1:
-                for meeting in visible(agenda, for: kind) {
-                    add(meeting.title, "calendar") { self.showMeeting(meeting) }
-                }
             case .worldClocks:
                 for zone in layout.zones.compactMap(TimeZone.init(identifier:)) {
                     add(CalcTimeZone.label(for: zone), "doc.on.doc") { self.copyTime(zone) }
@@ -190,12 +153,6 @@ extension WidgetCoordinator {
                         add(note.displayTitle, "text.page") { self.showNote(note.id, in: folder) }
                     }
                 }
-            case .chatSessions where !layout.hideTitles:
-                for chat in visible(chats, for: kind) {
-                    add(chat.displayTitle, "bubble.left") { self.showChat(chat.id) }
-                }
-            case .aiUsage:
-                add(SettingsTab.ai.title, "gearshape") { self.core.planUsageCoordinator.showSettings() }
             case .nowPlaying:
                 if snapshot.track?.commands.contains(.previous) == true {
                     add(String(localized: "Previous Track"), "backward.fill") {

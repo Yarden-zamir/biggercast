@@ -165,7 +165,7 @@ struct SettingsHistoryTests {
         ("automatically check for updates", .general), ("popup", .general),
         ("key remapping", .keyRemapping), ("remap keys", .keyRemapping), ("karabiner", .keyRemapping),
         ("paste history", .clipboard), ("window manage", .windowManagement),
-        ("skin tone", .emoji), ("enable emoji search", .emoji), ("mcp", .ai)
+        ("skin tone", .emoji), ("enable emoji search", .emoji)
     ])
     func knownSearchTermsFindTheirPaneFirst(_ query: String, _ tab: SettingsTab) throws {
         let first = try #require(SettingsSearchCatalog.results(for: query).first)

@@ -73,7 +73,7 @@ it also announces the release on Discord. A stable run also dispatches the Websi
 the site reads the latest version and the [changelog](https://tinycast.dev/changelog/) from GitHub at
 build time.
 
-The workflow verifies that the app, `ClipboardTextHelper`, `FileIndexHelper` and `Tinycast Dictation`
+The workflow verifies that the app, `ClipboardTextHelper` and `FileIndexHelper`
 each contain only arm64 code and target macOS 26.0. The app’s `LSMinimumSystemVersion` must
 also be `26.0`.
 
@@ -95,8 +95,6 @@ into Development, then **Deploy Schema Changes** in the CloudKit Console takes i
 ([icloud-sync.md](features/icloud-sync.md#cloudkit)).
 
 Channel builds override `TINYCAST_BUNDLE_IDENTIFIER`, not the target-wide `PRODUCT_BUNDLE_IDENTIFIER`.
-The Dictation helper derives its own identifier with a `.dictation` suffix; signature verification
-checks that its bundle and signing identifiers agree and remain distinct from the main app.
 
 ### Automatic macOS fallback
 

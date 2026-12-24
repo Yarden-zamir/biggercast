@@ -13,8 +13,7 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
   deleting it, or updating the app never loses a setting, so there is nothing to migrate.
 - **Off by default, and only the pane turns it on.** `settingsFileEnabled` has no key in the file and is
   excluded from backups: a file or an import must never switch on something that reads a file.
-- **A capability grant never has a key.** Snippets, Extensions, Calendar access, Auto Join, Camera
-  Preview, Quick Actions, MCP and clipboard text recognition are switched on only in the app, which
+- **A capability grant never has a key.** Snippets, Extensions and clipboard text recognition are switched on only in the app, which
   asks first. `SettingsFileTests` checks those paths stay absent.
 - **Removing a key ships a migration that strips it.** The import reports a key it no longer knows on
   every launch, until a change made in the app rewrites the file. See [migrations.md](../migrations.md).
@@ -26,15 +25,14 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
   record's field left out or of the wrong type keeps its value, and `null` clears it.
 - **Applying the file never writes it.** Only a change made in the app rewrites the file, so hand
   formatting stays until then.
-- **Content and machine state never enter it.** Notes, snippets, custom commands, quicklinks, MCP
-  servers and AI connections stay where they are (the file can say which folder notes and snippets
+- **Content and machine state never enter it.** Notes, snippets, custom commands and quicklinks stay where they are (the file can say which folder notes and snippets
   live in, never what is in them), as do the palette's position, the extension toolchain,
   the shortcuts and aliases of content, extensions and Apple Shortcuts, and what a room learns by
   being entered.
 
 ## Layout
 
-`appearance.widgets` holds the [launcher widget row](widgets.md). The example places Agenda
+`appearance.widgets` holds the [launcher widget row](widgets.md). The example places Notes
 between Weather and World Clocks. A valid object includes all four fields. Cards have unique
 identifiers and widths in twelfths. Use an empty array to clear the row or set `hidden` to keep
 the placement. One to twelve distinct time zone identifiers are required. Choose the weather
@@ -44,7 +42,7 @@ city locally in Settings.
 {
   "cards": [
     { "id": "weather", "span": 3 },
-    { "id": "agenda", "span": 6 },
+    { "id": "notes", "span": 6 },
     { "id": "worldClocks", "span": 3 }
   ],
   "hidden": false,
@@ -53,12 +51,12 @@ city locally in Settings.
 }
 ```
 
-The other identifiers are `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
+The other identifiers are `nowPlaying`, `network`, `memory` and
 `cpu`. Invalid or incomplete arrangements leave the existing layout intact.
 
 `appearance.compactBarCommands` is an ordered array of zero to four unique command identifiers.
-For example, `["command:clipboard-history", "command:search-emoji", "command:ai-chat"]` shows
-Clipboard History, Emoji & Symbols and Quick AI in that order. Only the eight commands offered by
+For example, `["command:clipboard-history", "command:search-emoji", "command:show-notes"]` shows
+Clipboard History, Emoji & Symbols and Notes in that order. Only the six commands offered by
 Compact Shortcuts are accepted; unknown, duplicate, unsupported or excess entries reject the whole
 value. `[]` removes every shortcut, and omitting the key leaves the current selection unchanged.
 
@@ -114,8 +112,8 @@ pane record waiting for its app to be installed is kept in `launcherWaitingRecor
 never drops another Mac's apps from the next render.
 
 A side effect of a setting runs from an `AppCore` `track` sink, never from a pane's `.onChange`: the file
-can change a setting while no pane is open. Clipboard retention, AI retention and the extensions'
-launcher presence are the three that moved for this.
+can change a setting while no pane is open. Clipboard retention and the extensions'
+launcher presence are the two that moved for this.
 
 ## The format
 
@@ -150,15 +148,6 @@ Where a number has a special case, the case is a word:
 | --------------------------------------- | --------------------------------------------------------------------------- |
 | `general.language`                      | `"en"`, `"de"`, `"es"`, `"fr"`, `"ja"`, `"ko"`, `"pt"`, `"ru"`, `"zh-Hans"` |
 | `clipboard.retentionDays`               | 1, 7, 30, 90, 180, 365, `"forever"`                                         |
-| `ai.retentionDays`                      | 7, 30, 90, `"forever"`                                                      |
-| `ai.newChatAfterMinutes`                | 2, 5, 10, 30, `"never"`                                                     |
-| `ai.toolRounds`                         | 10, 25, 50, 100, `"unlimited"`                                              |
-| `ai.opensTo`                            | `"recent"`, `"newConversation"`                                             |
-| `calendar.launcherLimit`                | 1, 3, 5, `"all"`                                                            |
-| `calendar.span`                         | `"today"`, `"todayAndTomorrow"`, `"nextSevenDays"`                          |
-| `calendar.menuBar`                      | `"disabled"`, `"meetingIcon"`, `"meetingTitle"`                             |
-| `calendar.menuBarUpcomingEvents`        | `"today"`, or 2, 5, 10, 30 minutes before                                   |
-| `calendar.hideCurrentEventAfterMinutes` | `"never"`, 0 (as it starts), 5, 10, 30                                      |
 | `windowManagement.gap`                  | 0 to 64                                                                     |
 | `snippets.folder`, `notes.folder`       | an absolute or `~/` path, or `null` for Application Support                 |
 
@@ -185,8 +174,8 @@ where it was. A chord another action still holds is reported, and the old bindin
 Each pane that lists items writes the ones with something set, as records keyed by ID:
 `applications.apps` and `systemSettings.panes` by bundle ID, `systemActions.actions` by action ID, and
 built-in commands under the pane that lists them (`clipboard.commands`, `emoji.commands`, and the rest
-in `commands.builtIn`) by their ID after `command:`. App Launcher and Dictation are
-`general.launcherShortcut` and `dictation.shortcut`.
+in `commands.builtIn`) by their ID after `command:`. App Launcher is
+`general.launcherShortcut`.
 
 ```json
 "clipboard-history": { "shortcut": "cmd+shift+v", "alias": "ch", "showInLauncher": true }

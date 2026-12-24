@@ -1,6 +1,6 @@
 # Deeplinks
 
-Every launcher row that can take a hotkey can also be run by URL, and so can a note, a saved AI chat
+Every launcher row that can take a hotkey can also be run by URL, and so can a note
 and a one-off window size. Karabiner-Elements, a Shortcut, a script, a Stream Deck or a web page can
 drive Tinycast without a chord of its own:
 
@@ -73,19 +73,16 @@ Settings shortcut field; only the Settings window sets it.
 | `tinycast://window-size?arguments={…}`      | Applies a size spelled out in the link                          |
 | `tinycast://window-layout/<uuid>`           | Applies a window layout                                         |
 | `tinycast://window-room/<uuid>`             | Enters a room                                                   |
-| `tinycast://quick-action/<uuid>`            | Runs a custom Quick Action                                      |
 | `tinycast://custom-command/<uuid>`          | Runs a custom command                                           |
 | `tinycast://quicklink/<uuid>`               | Opens a quicklink                                               |
 | `tinycast://apple-shortcut/<uuid>`          | Runs an Apple Shortcut                                          |
 | `tinycast://snippet/<percent-encoded path>` | Expands a snippet                                               |
 | `tinycast://note/<file name>`               | Opens that note                                                 |
-| `tinycast://chat/<uuid>`                    | Opens that saved chat in the AI Chat window                     |
 | `tinycast://settings/<tab>`                 | Opens Settings on a tab (`SettingsTab.slug`)                    |
 | `tinycast://extensions/<owner>/<ext>/<cmd>` | Extension command, see [extensions.md](extensions.md#deeplinks) |
 
 A row's path is its `AppEntry.id` with the first `:` turned into `/`: `command:clipboard-history`
-becomes `tinycast://command/clipboard-history`. Built-in commands use their `CommandID` slug. Quick
-AI keeps the slug it shipped with, `ai-chat`, and the AI Chat window is `ai-chat-window`. Rows you
+becomes `tinycast://command/clipboard-history`. Built-in commands use their `CommandID` slug. Rows you
 create are keyed by UUID, which survives a rename. A note is known only by its file name, so
 renaming a note breaks its link; the store then reports the missing file.
 
@@ -109,8 +106,6 @@ ignored, because each built-in already knows whether it shows a screen.
 | ---------------------------- | -------------------------------------------------------------------------------------------- |
 | `search`                     | `fallbackText` is typed into the launcher                                                    |
 | A search screen (list below) | `fallbackText` opens it searching; a seeded screen never toggles shut                        |
-| `command/ai-chat`            | `fallbackText` is typed into Quick AI, never sent                                            |
-| `command/ai-chat-window`     | `fallbackText` joins the window's unsent line, never sent                                    |
 | `command/create-quicklink`   | `context` `{name, link, openWith}`, or a list of them; `fallbackText` is the link            |
 | `command/create-snippet`     | `context` `{name, text, keyword}`, or a list of them; `fallbackText` is the text             |
 | `command/create-note`        | `context` `{text}` or `fallbackText` becomes the new note's text                             |
@@ -141,10 +136,9 @@ carries input, or when its target acts outside Tinycast.** The second half is an
 so a new command fails to build until it is classed:
 
 - **Never asks without input**: anything that only opens a Tinycast screen or editor: search
-  screens, Settings, notes, chats, the create commands, Quick AI.
+  screens, Settings, notes, the create commands.
 - **Always asks**: window commands and sizes, layouts, rooms, system actions, quicklinks, snippets,
-  custom commands, Apple Shortcuts, custom Quick Actions, the AI text actions, Paste Sequentially,
-  Open Camera, the meeting commands, Capture Window Layout and the two commands that act on the
+  custom commands, Apple Shortcuts, Paste Sequentially, Capture Window Layout and the two commands that act on the
   current room.
 
 Input always asks because a page chose it: typed into the launcher it is one Return from a fallback
@@ -174,7 +168,6 @@ through LaunchServices either.
   by name for a quicklink or an extension, in order for a custom command. Empty fields are dropped.
 - **Settings**: right-click any shortcut field. The link is the row's, with no fields typed.
 - **Notes**: the link button on a note switcher row.
-- **AI Chat**: the sidebar's menu on a saved chat, and the window's menu.
 
 ## Focus
 

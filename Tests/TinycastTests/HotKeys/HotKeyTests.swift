@@ -282,12 +282,6 @@ struct HotKeyTests {
         #expect(!HotKeyBinding.modifier(.leftCommand).conflicts(with: .doubleModifier(.leftCommand)))
     }
 
-    @Test func aHoldReservesItsKeyAcrossSingleAndDoubleTaps() {
-        let hold = HotKeyBinding.modifier(.leftCommand)
-        #expect(hold.conflicts(with: .doubleModifier(.leftCommand), holdsModifier: true))
-        #expect(hold.conflicts(with: .doubleTap(.command), holdsModifier: true), "nor a generic double tap")
-    }
-
     // MARK: Double-tap modifiers
 
     @Test func exactlyTheFourMacModifiersAreEligible() {
@@ -349,16 +343,6 @@ struct HotKeyTests {
 
     @Test func theLauncherToggleIsBindableWithoutACommandRow() {
         #expect(HotKeyAction.builtInActions.contains(.togglePalette))
-    }
-
-    @Test(arguments: BuiltInQuickAction.allCases)
-    func eachQuickActionsCommandCarriesItsTitle(_ action: BuiltInQuickAction) {
-        #expect(CommandID(action).name == action.title)
-    }
-
-    @Test func noTwoQuickActionsShareALauncherCommand() {
-        #expect(
-            Set(BuiltInQuickAction.allCases.map(CommandID.init)).count == BuiltInQuickAction.allCases.count)
     }
 
     @Test func noTwoBuiltInActionsShareADefaultsKey() {

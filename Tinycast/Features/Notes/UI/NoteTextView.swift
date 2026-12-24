@@ -33,18 +33,6 @@ final class NoteTextView: NSTextView, InjectableTextView {
         return true
     }
 
-    func replaceUnchangedSelection(
-        with text: String, source: String, range: NSRange
-    ) -> Bool {
-        guard isEditable, range.length > 0, string == source, selectedRange() == range else {
-            return false
-        }
-        return performEdit(
-            NoteEditPlan(
-                range: range, replacement: text,
-                selection: NSRange(location: range.location + (text as NSString).length, length: 0)))
-    }
-
     func format(_ action: NoteEditAction) {
         perform(action)
     }

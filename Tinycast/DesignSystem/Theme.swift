@@ -10,7 +10,6 @@ enum Theme {
 
     enum Spacing {
         static let xxs: CGFloat = 2
-        static let dictationWaveGap: CGFloat = 3
         static let xs: CGFloat = 4
         static let sm: CGFloat = 6
         static let md: CGFloat = 8
@@ -21,18 +20,12 @@ enum Theme {
         static let xxxl: CGFloat = 28
         /// Gap under a category header, shared by every palette list's `SectionHeader`.
         static let sectionHeaderBottom: CGFloat = 4
-        /// Clearance under the last message, so its actions row belongs to it, not to the footer.
-        static let chatTranscriptBottom: CGFloat = 28
         /// A stream grows the transcript as the reader descends, so an exact-bottom test runs away.
         static let chatFollowTailSlack: CGFloat = 44
-        /// Extra leading between a transcript's lines, so a long reply reads as paragraphs.
-        static let chatLine: CGFloat = 4
         /// Space above every header but the first, reading as the previous section's close.
         static let sectionSpacing: CGFloat = 12
         /// Emoji tiles need a little more separation so adjacent category grids stay distinct.
         static let emojiSectionSpacing: CGFloat = 14
-        static let planUsageRow: CGFloat = 16
-        static let planUsageSectionBottom: CGFloat = 16
     }
 
     enum Radius {
@@ -52,19 +45,12 @@ enum Theme {
         static let thumbnail: CGFloat = 6
         /// A shape small enough that `thumbnail` would round it into a circle.
         static let glyph: CGFloat = 2
-        /// A pill holding a square thumbnail; a full capsule fights the thumbnail's own corners.
-        static let attachmentChip: CGFloat = 8
         static let card: CGFloat = 10
         static let codeBlock: CGFloat = 14
         /// A window-to-be in the room preview, rounded like a real window rather than a row.
         static let roomCard: CGFloat = 16
         static let keyCap: CGFloat = 6
         static let recorderKeyCap: CGFloat = 4
-    }
-
-    enum Blur {
-        /// Unreadable at full size without smearing the row; the scramble is what hides it.
-        static let redaction: CGFloat = 3
     }
 
     enum Size {
@@ -121,8 +107,6 @@ enum Theme {
         static let rowIcon: CGFloat = 24
         static let resultRowIcon: CGFloat = 26
         static let colorDot: CGFloat = 8
-        static let calendarBarWidth: CGFloat = 3
-        static let calendarBarHeight: CGFloat = 18
         static let keyCap: CGFloat = 18
         static let recorderKeyCap: CGFloat = 16
         /// Fixed so the recorder can't resize as its binding changes.
@@ -141,14 +125,10 @@ enum Theme {
         static let menuButton: CGFloat = 36
         static let noteGlyph: CGFloat = 16
         static let noteEmptyGlyph: CGFloat = 28
-        /// Hit target for a chat message footer glyph; its caption symbol floats inside it.
-        static let chatMessageAction: CGFloat = 16
         static let hairline: CGFloat = 1
         static let markdownListMarker: CGFloat = 20
         static let markdownQuoteBar: CGFloat = 2
-        static let contextRingStroke: CGFloat = 2
         static let dropHintStroke: CGFloat = 2
-        static let dropHintDash: CGFloat = 6
         /// The uninstall list's leading checkbox / lock glyph.
         static let checkbox: CGFloat = 16
         static let clipboardListWidth: CGFloat = 290
@@ -182,14 +162,6 @@ enum Theme {
         static let menuBrandIcon: CGFloat = 14
         /// The same mark in a header bar button, matched to the callout symbol beside it.
         static let barBrandIcon: CGFloat = 12
-        /// A sent image in the transcript; a staged one is a small preview in a composer pill.
-        static let chatImageThumb: CGFloat = 96
-        static let chatAttachmentGlyph: CGFloat = 16
-        /// A staged file's preview in its pill, kept under the pill's height so it reads inside it.
-        static let chatAttachmentThumb: CGFloat = 18
-        static let chatAttachmentRemove: CGFloat = 14
-        /// Tighter than the gap inside the pill, so the thumbnail reads as filling it.
-        static let chatAttachmentInset: CGFloat = 3
         /// The clipboard preview's player; `VideoPlayer` expands unbounded without a height.
         static let clipboardMediaHeight: CGFloat = 260
         /// The preview pane is ~460pt wide, so 900px stays crisp at 2× without over-decoding.
@@ -204,31 +176,6 @@ enum Theme {
         static let settingsDetailMinimum: CGFloat = 420
         static let settingsRowIcon: CGFloat = 20
         static let settingsRowButton: CGFloat = 24
-        /// Inside its tinted tile, whose inset brings it to the row icon's size.
-        static let settingsSidebarGlyph: CGFloat = 14
-        /// AI Chat's opening size; the user owns it from there, autosaved.
-        static let aiChatWindow = CGSize(width: 960, height: 660)
-        static let aiChatWindowMinimum = CGSize(width: 680, height: 440)
-        static let aiChatSidebarMinimum: CGFloat = 240
-        static let aiChatSidebarMaximum: CGFloat = 340
-        /// The sidebar's search capsule, a row's height so it lines up with the list below it.
-        static let aiChatSearchField: CGFloat = 28
-        static let aiChatDetailMinimum: CGFloat = 440
-        /// The transcript and composer column; past this a line of prose stops being readable.
-        static let aiChatReadingWidth: CGFloat = 960
-        static let aiChatComposerMaxLines: CGFloat = 15
-        static let aiChatComposerHeightFraction: CGFloat = 0.30
-        /// Every control on the composer's row, Send included, so the row reads as one line.
-        static let aiChatComposerControl: CGFloat = 28
-        /// One slot for every glyph on that row, so a plus and a brand mark weigh the same.
-        static let aiChatComposerGlyph: CGFloat = 16
-        static let chatContextGauge: CGFloat = 14
-        /// A source chip's title before it middle-truncates, so three chips share a row.
-        static let chatSourceTitle: CGFloat = 200
-        static let chatSourceBadge: CGFloat = 18
-        static let chatJumpToLatest: CGFloat = 30
-        /// The context card's width: a label column and a value one, with room for a model name.
-        static let chatContextCard: CGFloat = 300
         static let settingsControlHeight: CGFloat = 28
         static let emojiSkinToneGlyph: CGFloat = 13
         /// One density preview; five fit across the Emoji settings detail pane.
@@ -250,24 +197,10 @@ enum Theme {
         static let layoutPositionStroke: CGFloat = 1.5
         /// A position cell's clickable row; the glyph floats inside it, so the whole cell hits.
         static let layoutPositionCell: CGFloat = 34
-        static let aiProvidersPanel = CGSize(width: 840, height: 520)
-        static let aiProvidersList: CGFloat = 262
         /// What the system leaves either side of a segment's label once the control has settled.
         static let segmentLabelInset: CGFloat = 13
-        static let aiVariableName: CGFloat = 170
-        /// A Codex usage window's meter, beside its "72% left" readout.
-        static let aiUsageBar: CGFloat = 110
-        static let planUsageMenuWidth: CGFloat = 320
-        static let planUsageMenuInset: CGFloat = 16
-        static let planUsageMeter: CGFloat = 4
-        static let planUsagePaceMark = CGSize(width: 2, height: 8)
-        static let planUsageGauge: CGFloat = 18
-        static let planUsageGaugeLine: CGFloat = 2
-        static let planUsageGaugeGlyph: CGFloat = 10
         /// Settings editor modals (Custom Commands, Snippets): fixed width, intrinsic height.
         static let editorSheetWidth: CGFloat = 480
-        /// The multi-line box inside those modals; it scrolls rather than grows the panel.
-        static let editorTextHeight: CGFloat = 120
         /// The confirmation HUD's width ceiling, and its distance above the screen bottom.
         static let hudMaxWidth: CGFloat = 420
         static let hudEdgeOffset: CGFloat = 48
@@ -281,25 +214,9 @@ enum Theme {
         static let dialogSymbolContainer: CGFloat = 52
         /// Shared measurement for dialog accessories and the volume-HUD glyph.
         static let dialogIcon: CGFloat = 32
-        /// 16:9 at the dialog's own width, so the two surfaces read as siblings.
-        static let cameraPreview = CGSize(width: 420, height: 236)
-        /// 16:9 again, wider: the standalone camera is the surface, not a confirmation on one.
-        static let cameraStage = CGSize(width: 560, height: 315)
-        /// Wider than a dialog: a Quick Action's result is prose to read, not a sentence to answer.
-        static let quickActionPanel: CGFloat = 520
-        /// Matched to the title's cap height; a row-sized glyph beside it reads as an error.
-        static let quickActionHeaderIcon: CGFloat = 14
-        /// The dissolve ramp below each bar's clear zone, measured against text behind the title.
-        static let quickActionScrollFade: CGFloat = 40
-        /// Past this the result scrolls, so a long summary cannot grow the panel off the screen.
-        static let quickActionPanelBody: CGFloat = 320
-        /// Keeps a two-word grammar fix from collapsing the panel to a slot.
-        static let quickActionPanelMinBody: CGFloat = 44
         /// Transient volume HUD shown after any volume or mute command.
         static let hudWidth: CGFloat = 200
         static let hudHeight: CGFloat = 100
-        static let dictationPanel = CGSize(width: 144, height: 44)
-        static let dictationWaveBar: CGFloat = 2
         /// Read-only volume bar geometry used by the HUD.
         static let volumeTrackHeight: CGFloat = 6
         /// Fixed slot for the level readout, sized to the widest string it ever holds.
@@ -326,12 +243,10 @@ enum Theme {
         /// A dialog moves with its launcher dimming; its fade-in is a shorter sub-beat.
         static let dialogEnter: TimeInterval = 0.12
         static let dialogExit: TimeInterval = 0.10
-        static let contextCard: TimeInterval = 0.15
         static let dropGuide: TimeInterval = 0.24
         static let hover: TimeInterval = 0.12
         static let menuChevron: TimeInterval = 0.34
         static let copyFeedback: TimeInterval = 1.2
-        static let chatFooter: TimeInterval = 0.12
         static let settingsReveal: TimeInterval = 0.28
         static let settingsFlash: TimeInterval = 2.0
         static let settingsFlashOut: TimeInterval = 0.6
@@ -398,15 +313,9 @@ enum Theme {
         /// Pair with the matching `Size` for `KeyCapChip.Scale`.
         static let compactKeyCap = Font.caption2
         static let heroKeyCap = Font.body
-        static let markdownHeading1 = Font.title2.weight(.semibold)
-        static let markdownHeading2 = Font.title3.weight(.semibold)
-        static let markdownHeading3 = Font.headline
         static let code = Font.system(.callout, design: .monospaced)
         static let inlineCode = Font.body.monospaced()
         static let bar = Font.callout.weight(.medium)
-        /// A staged chat attachment's name beside the search text; the NSFont measures the chip.
-        static let chip = Font.callout
-        @MainActor static let chipNSFont = NSFont.preferredFont(forTextStyle: .callout)
         /// A dropdown control's trailing chevron, deliberately smaller than the label it follows.
         static let disclosure = Font.caption.weight(.semibold)
         static let menuRow = Font.body
@@ -415,9 +324,6 @@ enum Theme {
         static let menuSymbolSize: CGFloat = 14
         static let menuSymbolWeight = Font.Weight.medium
         static let noteTitle = Font.headline
-        static let composerSymbol = Font.system(size: 13, weight: .medium)
-        static let composerSend = Font.system(size: 13, weight: .bold)
-        static let composerStop = Font.system(size: 10, weight: .bold)
     }
 
     enum Onboarding {
@@ -609,18 +515,6 @@ enum Theme {
         static let panelScrim = adaptive(dark: .srgbInk(0, alpha: 0.40), light: .srgbInk(1, alpha: 0.55))
         static let dialogDimming = adaptive(
             dark: .srgbInk(0, alpha: 0.34), light: .srgbInk(0, alpha: 0.34))
-        /// Find's marks, the Mac's own yellow: every match faint, the current one solid.
-        static let findMatch = adaptive(
-            dark: NSColor.systemYellow.withAlphaComponent(0.32),
-            light: NSColor.systemYellow.withAlphaComponent(0.4))
-        static let findCurrent = adaptive(
-            dark: NSColor.systemYellow.withAlphaComponent(0.9),
-            light: NSColor.systemYellow.withAlphaComponent(0.95))
-        /// Black on the solid mark in both appearances, as a highlighter's ink stays readable.
-        static let findCurrentInk = adaptive(
-            dark: .srgbInk(0, alpha: 1), light: .srgbInk(0, alpha: 1))
-        static let contextCardShadow = adaptive(
-            dark: .srgbInk(0, alpha: 0.18), light: .srgbInk(0, alpha: 0.18))
 
         /// Selection fill, shared by every list so they look identical.
         static let selection = ramp(dark: 0.10, light: 0.09)
@@ -688,34 +582,11 @@ enum Theme {
         static let destructive = Color.red
         static let success = Color.green
         static let warning = Color.orange
-        static let composerSend = ramp(dark: 0.92, light: 0.92)
-        static let composerSendInk = adaptive(dark: .srgbInk(0, alpha: 0.85), light: .srgbInk(1, alpha: 1))
-        /// The window's own page, for a card that must hide the transcript it floats over.
-        static let windowSurface = Color(nsColor: .windowBackgroundColor)
-        static let dropTarget = Color.accentColor
         /// Progress tint: the message pill's spinner while the work behind it is still running.
         static let progress = Color.blue
         /// The command output window's page: a flat surface the log sits directly on.
         static let terminalSurface = adaptive(
             dark: .srgbInk(0.07, alpha: 1), light: .srgbInk(0.99, alpha: 1))
-
-        enum Syntax {
-            static let keyword = pair(dark: 0xFC5FA3, light: 0xAD3DA4)
-            static let string = pair(dark: 0xFC6A5D, light: 0xD12F1B)
-            static let number = pair(dark: 0xD0BF69, light: 0x272AD8)
-            static let comment = pair(dark: 0x7F8C98, light: 0x5D6C79)
-            static let type = pair(dark: 0x5DD8FF, light: 0x1F7A85)
-            static let function = pair(dark: 0x67B7A4, light: 0x2B6A72)
-            static let constant = pair(dark: 0xD0A8FF, light: 0x6C36A9)
-            static let attribute = pair(dark: 0xFD8F3F, light: 0x78492A)
-            static let property = pair(dark: 0x6BBCDD, light: 0x0F68A0)
-            static let inserted = pair(dark: 0x67D97E, light: 0x1F7F3A)
-            static let deleted = pair(dark: 0xFC6A5D, light: 0xC0301F)
-
-            private static func pair(dark: UInt32, light: UInt32) -> Color {
-                adaptive(dark: rgb(dark), light: rgb(light))
-            }
-        }
     }
 
     enum IconTile {

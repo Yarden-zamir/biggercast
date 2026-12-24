@@ -34,12 +34,9 @@ extension View {
             .environment(core.windowSwitch)
             .environment(core.runningApps)
             .environment(core.hotKeys)
-            .environment(core.uninstall)
             .environment(core.quicklinks)
             .environment(core.snippetsStore)
             .environment(core.extensions)
-            .environment(core.calendarStore)
-            .environment(core.meetingClock)
             .environment(core.updateCoordinator)
             .motionScope()
     }

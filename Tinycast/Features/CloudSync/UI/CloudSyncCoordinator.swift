@@ -237,8 +237,6 @@ final class CloudSyncCoordinator {
             case .snippets: features.insert(.pane(.snippets))
             case .quicklinks: features.insert(.pane(.quicklinks))
             case .clipboardText, .clipboardImages: features.insert(.pane(.clipboard))
-            case .chats, .chatPresets, .mcpServers: features.insert(.pane(.ai))
-            case .quickActions: features.insert(.pane(.quickActions))
             case .extensions: features.insert(.pane(.extensions))
             case .device, .settings, .launcherLists, .launcherShortcuts: break
             }
@@ -360,7 +358,6 @@ final class CloudSyncCoordinator {
     private func makeSources() -> [any SyncSource] {
         let core = core
         let defaultNotes = AppPaths.contentFolder(nil, named: "Notes")
-        let aiIsOn = { core.settings.aiEnabled }
         return [
             devices,
             settingsSource,
@@ -376,13 +373,6 @@ final class CloudSyncCoordinator {
                     && !store.state.ledger.hasLocalNotes
             },
             QuicklinkSyncSource(store: core.quicklinks),
-            ChatSyncSource(
-                store: core.chatHistory, isActive: aiIsOn, answering: { core.aiChats.answeringIDs }),
-            RecordSyncSource.chatPresets(core.chatPresets, isActive: aiIsOn),
-            RecordSyncSource.customQuickActions(core.customQuickActions),
-            RecordSyncSource.mcpServers(
-                { core.mcpSettings.servers }, apply: { core.mcpCoordinator.applySynced($0) },
-                remove: { id in (try? core.mcpCoordinator.remove(id)) != nil }),
             ExtensionSyncSource(manager: core.extensions),
             ClipboardSyncSource(.text, store: core.clipboardStore) { [unowned self] in
                 core.settings.clipboardEnabled && includes(.clipboardText)

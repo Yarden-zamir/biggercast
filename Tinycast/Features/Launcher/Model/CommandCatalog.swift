@@ -38,7 +38,7 @@ enum CommandCatalog {
     ) -> AppEntry {
         AppEntry(
             id: id.rawValue, name: id.name, url: url ?? placeholderURL(id), bundleID: nil,
-            kind: id.entryKind, settingsOwner: id.owner, subtitle: subtitle,
+            kind: .command, settingsOwner: id.owner, subtitle: subtitle,
             alternateTitles: [id.englishName])
     }
 
@@ -54,8 +54,6 @@ extension SettingsTab {
         case .commands: [.createCustomCommand, .searchCustomCommands]
         case .quicklinks:
             [.createQuicklink, .searchQuicklinks, .importQuicklinks, .exportQuicklinks]
-        case .ai: [.quickAI, .aiChat]
-        case .quickActions: [.fixGrammar, .rewrite, .translate, .summarize]
         case .fileSearch: [.searchFiles]
         case .notes: [.showNotes, .createNote, .searchNotes]
         case .snippets: [.searchSnippets, .createSnippet]
@@ -67,8 +65,6 @@ extension SettingsTab {
             ]
         case .clipboard: [.clipboardHistory, .pasteSequentially]
         case .emoji: [.searchEmoji]
-        case .calendar:
-            [.joinNextMeeting, .mySchedule, .createEvent, .copyMeetingLink, .openInCalendar]
         default: []
         }
     }
@@ -82,8 +78,4 @@ extension CommandID {
         SettingsTab.allCases.reduce(into: [:]) { table, tab in
             for command in tab.ownedCommands { table[command] = tab }
         }
-
-    var entryKind: AppEntry.Kind {
-        builtInQuickAction == nil ? .command : .quickAction
-    }
 }

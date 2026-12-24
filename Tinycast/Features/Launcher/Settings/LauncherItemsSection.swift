@@ -107,7 +107,7 @@ struct LauncherItemRow: View {
     @Environment(\.isEnabled) private var isEnabled
 
     private var shortcutStatus: String? {
-        guard entry.kind == .command || entry.kind == .quickAction,
+        guard entry.kind == .command,
             let action = entry.hotKeyAction, let binding = hotKeys.binding(for: action)
         else { return nil }
         if !isEnabled { return String(localized: "Shortcut saved while this feature is off.") }

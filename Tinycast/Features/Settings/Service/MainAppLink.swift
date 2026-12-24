@@ -75,14 +75,6 @@ final class MainAppLink {
         }
     }
 
-    @discardableResult
-    func callMCP(_ call: MCPSettingsCall) async throws -> MCPServerStatus? {
-        guard case .mcp(let status) = try await request(.mcp(call)) else {
-            throw CocoaError(.coderReadCorrupt)
-        }
-        return status
-    }
-
     func prepareBackup(at url: URL) async throws -> BackupPreview {
         guard case .backupPreview(let preview) = try await request(.backup(.prepare(url))) else {
             throw CocoaError(.coderReadCorrupt)

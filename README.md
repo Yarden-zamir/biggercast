@@ -1,10 +1,11 @@
-> **This is a fork.** [Yarden-zamir/tinycast](https://github.com/Yarden-zamir/tinycast) is a modified
+> **This is a fork.** [biggercast](https://github.com/Yarden-zamir/biggercast) is a modified
 > version of [Tinycast](https://github.com/abue-ammar/tinycast) by Abue Ammar, under the same
 > [AGPL-3.0](LICENSE). Fork changes since December 2026:
 >
 > - Native key remapping: [key-remapping.md](docs/features/key-remapping.md)
 > - F1 to F10 ignore modifiers: [hotkeys.md](docs/features/hotkeys.md#function-key-passthrough)
 > - GitHub extension updates: [extensions.md](docs/features/extensions.md#github-installs)
+> - Launcher focus: AI, dictation, calendar, camera and uninstall are removed
 > - Fork sync, releases, install and rollback: [fork.md](docs/fork.md)
 >
 > Upstream's releases, Homebrew cask and website install upstream's app, not this fork.

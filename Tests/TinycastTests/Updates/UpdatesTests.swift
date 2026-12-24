@@ -220,7 +220,7 @@ struct UpdatesTests {
     private static let activities:
         [(WritableKeyPath<UpdateActivity, Bool> & Sendable, UpdateReadiness.Blocker)] = [
             (\.isPaletteVisible, .paletteOpen), (\.isShowingDialog, .dialogOpen),
-            (\.isRecordingHotKey, .recordingHotKey), (\.isUninstalling, .uninstalling),
+            (\.isRecordingHotKey, .recordingHotKey),
             (\.isRunningExtension, .runningExtension), (\.isExpandingSnippet, .expandingSnippet)
         ]
 

@@ -76,10 +76,7 @@ struct PaletteEscapeTests {
         Press(
             testDescription: "an empty extension query exits the screen, which owns its own stack",
             mode: .extensionCommand, expected: .exitExtensionScreen),
-        Press(testDescription: "an empty launcher query hides the palette", expected: .hidePalette),
-        Press(
-            testDescription: "an unsent chat draft clears before chat itself is left",
-            query: "why is the sky", mode: .ai, expected: .clearQuery)
+        Press(testDescription: "an empty launcher query hides the palette", expected: .hidePalette)
     ])
     func eachPressUndoesTheInnermostStep(_ press: Press) {
         #expect(press.action == press.expected)
@@ -93,12 +90,6 @@ struct PaletteEscapeTests {
         Press(
             testDescription: "the same screen summoned by its own hotkey is a root, so it hides",
             mode: .clipboard, expected: .hidePalette),
-        Press(
-            testDescription: "chat reached from the root goes back to it",
-            mode: .ai, canGoBack: true, expected: .goBack),
-        Press(
-            testDescription: "chat summoned by its own hotkey hides rather than falling back",
-            mode: .ai, expected: .hidePalette),
         Press(
             testDescription: "a typed query still clears before the back step it would skip",
             query: "notes", mode: .clipboard, canGoBack: true, expected: .clearQuery)
@@ -127,9 +118,6 @@ struct PaletteEscapeTests {
     }
 
     @Test(arguments: [
-        Press(
-            testDescription: "a menu outranks the chat screen it is drawn over",
-            menuOpen: true, mode: .ai, expected: .closeMenu),
         Press(
             testDescription: "a menu outranks the extension screen it is drawn over",
             menuOpen: true, mode: .extensionCommand, expected: .closeMenu)

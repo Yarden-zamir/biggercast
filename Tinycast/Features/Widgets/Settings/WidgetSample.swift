@@ -29,15 +29,6 @@ struct WidgetSample: View {
     @ViewBuilder
     private var sample: some View {
         switch kind {
-        case .aiUsage:
-            UsageIndicator(
-                reading: .init(
-                    provider: .claude,
-                    window: .init(
-                        id: "five_hour", title: PlanUsage.windowTitle(minutes: 300), usedPercent: 38,
-                        duration: PlanUsage.fiveHours, resetsAt: nil),
-                    status: nil),
-                style: .single)
         case .worldClocks:
             VStack(spacing: 3) {
                 clock("London", time: "09:00")
@@ -54,9 +45,7 @@ struct WidgetSample: View {
                 }
                 Spacer(minLength: 0)
             }
-        case .agenda: example("15:20", String(localized: "Design review"))
         case .notes: example(String(localized: "Weekend plans"), String(localized: "Reading list"))
-        case .chatSessions: example(String(localized: "Design review"), String(localized: "Replying"))
         case .nowPlaying:
             PlaybackContent(
                 track: .init(

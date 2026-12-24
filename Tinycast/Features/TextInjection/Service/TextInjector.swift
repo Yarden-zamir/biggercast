@@ -219,19 +219,6 @@ final class TextInjector {
             selectionDenied: selection == .denied)
     }
 
-    /// The caller must know there *is* a selection: a zero-length one inserts at the caret instead.
-    func replaceSelection(
-        with text: String,
-        in targetApp: NSRunningApplication?,
-        onDelivered: @escaping @MainActor () -> Void = {},
-        onFailed: @escaping @MainActor () -> Void = {}
-    ) {
-        deliver(
-            InjectedText(text), target: targetApp.map(InjectionTarget.external),
-            expectedKeyword: nil, keywordLength: 0,
-            automaticGeneration: nil, onDelivered: onDelivered, onFailed: onFailed)
-    }
-
     /// A `changeCount` that never moves means nothing was selected, not that the old clipboard won.
     func copySelection(from targetApp: NSRunningApplication) async -> String? {
         await deliveryQueue.drain()

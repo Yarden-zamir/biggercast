@@ -12,8 +12,7 @@ struct FormInputTests {
             PalettePanel(rootView: Color.clear),
             NotesPanel(
                 content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true),
-            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
-            CameraPanel(content: NSView(frame: frame))
+            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog)
         ]
         for panel in panels {
             defer { panel.close() }

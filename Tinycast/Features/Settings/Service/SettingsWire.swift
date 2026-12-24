@@ -28,13 +28,11 @@ enum SettingsWire {
 
     enum Call: Codable, Sendable {
         case extensions(ExtensionCall)
-        case mcp(MCPSettingsCall)
         case backup(BackupSettingsCall)
     }
 
     enum Reply: Codable, Sendable {
         case extensions(ExtensionCallResult)
-        case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
         case backupReport(BackupReport)
         case failure(String)
@@ -48,14 +46,6 @@ enum SettingsWire {
             Self(errorDescription: String(localized: "Lost the connection to Tinycast."))
         }
     }
-}
-
-enum MCPSettingsCall: Codable, Sendable {
-    case signIn(MCPServer, MCPOAuth.Credentials)
-    case signOut(UUID)
-    case test(MCPServer, MCPSecretStore.Secrets)
-    case save(MCPServer, MCPSecretStore.Secrets)
-    case remove(UUID)
 }
 
 enum BackupSettingsCall: Codable, Sendable {

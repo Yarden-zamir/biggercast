@@ -1,6 +1,7 @@
 # Fork operations
 
-[Yarden-zamir/tinycast](https://github.com/Yarden-zamir/tinycast) is a fork of
+[Yarden-zamir/biggercast](https://github.com/Yarden-zamir/biggercast), named `tinycast` until
+December 2026, is a fork of
 [abue-ammar/tinycast](https://github.com/abue-ammar/tinycast), under the same AGPL-3.0 licence
 and with upstream's copyright and notices kept. This page is the fork's own procedure. The rest of
 `docs/` is upstream's and applies unchanged.
@@ -33,6 +34,22 @@ the pull request "chore(sync): merge abue-ammar/tinycast main". Use `--no-push` 
   when it is green, with a merge commit. Branch protection requires Fork CI and allows only merge
   commits, so upstream's commits stay ancestors of fork `main`.
 - No schedule runs the sync. Agree a schedule with the migration owner before adding one.
+
+## Removed features
+
+The fork is a launcher: it moves between apps, runs scripts and programs, and manages windows. It
+removes these upstream features, with their settings, commands, tests, strings and docs:
+
+- **AI**: Quick AI, AI Chat, plan usage, Quick Actions and MCP servers (`Features/AI`,
+  `Features/QuickActions`, `Features/MCP`)
+- **Dictation** and its helper app (`Features/Dictation`)
+- **Calendar**: the join card, schedule, menu bar item and auto-join (`Features/Calendar`)
+- **Camera** (`Features/Camera`) and **Uninstall** (`Features/Uninstall`)
+
+An upstream sync that changes one of them shows a modify/delete conflict: keep it deleted, and drop
+its hooks from shared files. The app asks for no camera, microphone or calendar access. It keeps the
+calendars entitlement, which macOS also requires for the Reminders access an extension can ask for.
+Data the removed features saved stays on disk and in the Keychain, unused.
 
 ## Guards against upstream
 
@@ -89,8 +106,8 @@ Accessibility and Input Monitoring grants across updates only while the certific
 Without a checkout, as on a Mac with no Xcode:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/tinycast/main/Scripts/fork/install.sh | bash
-curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/tinycast/main/Scripts/fork/install.sh | bash -s -- --rollback
+curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/biggercast/main/Scripts/fork/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Yarden-zamir/biggercast/main/Scripts/fork/install.sh | bash -s -- --rollback
 ```
 
 The script then reads the pinned certificate from fork `main`, the same source as the script.
