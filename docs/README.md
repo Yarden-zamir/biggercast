@@ -25,12 +25,8 @@ open with an `## Invariants` section; read it before changing anything in that a
 [palette](features/palette.md) ·
 [launcher](features/launcher.md) ·
 [widgets](features/widgets.md) ·
-[AI providers and chat](features/ai.md) ·
-[quick actions](features/quick-actions.md) ·
 [clipboard](features/clipboard.md) ·
 [calculator](features/calculator.md) ·
-[calendar](features/calendar.md) ·
-[camera](features/camera.md) ·
 [emoji](features/emoji.md) ·
 [dictionary](features/dictionary.md) ·
 [file search](features/file-search.md) ·
@@ -47,7 +43,6 @@ open with an `## Invariants` section; read it before changing anything in that a
 [window layouts](features/window-layouts.md) ·
 [rooms](features/window-rooms.md) ·
 [custom commands](features/custom-commands.md) ·
-[uninstall](features/uninstall.md) ·
 [backup](features/backup.md) ·
 [settings file](features/settings-file.md) ·
 [iCloud sync](features/icloud-sync.md) ·

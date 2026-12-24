@@ -30,9 +30,7 @@ settings:
       TINYCAST_APS_ENVIRONMENT: development
       # Its own scheme too, so a link never lands in whichever channel macOS happens to pick.
       TINYCAST_URL_SCHEME: tinycast-dev
-      DICTATION_EXECUTABLE_NAME: Tinycast Dev Dictation
     Release:
-      DICTATION_EXECUTABLE_NAME: Tinycast Dictation
       TINYCAST_CLOUDKIT_ENVIRONMENT: Production
       TINYCAST_APS_ENVIRONMENT: production
       # Release-only: library validation refuses Debug's `.debug.dylib`, whose team never matches.
@@ -63,7 +61,6 @@ targets:
         excludes:
           - Features/Clipboard/Service/ClipboardTextExtractor.swift
           - Features/Clipboard/Service/ClipboardTextHelper.swift
-          - Features/Dictation/Helper
           - Features/FileSearch/Helper
           - Resources/EmojiKeywords
       # A folder reference keeps the packs in their own directory, which `EmojiIndex` lists.
@@ -75,17 +72,6 @@ targets:
     configFiles:
       Debug: Config/Tinycast.xcconfig
     dependencies:
-      - target: DictationHelper
-        link: false
-        embed: false
-      # Resolve the embedded helper against the active channel, not Xcode's default configuration.
-      - framework: "$(BUILT_PRODUCTS_DIR)/$(DICTATION_EXECUTABLE_NAME).app"
-        link: false
-        embed: true
-        codeSign: true
-        copy:
-          destination: wrapper
-          subpath: Contents/Helpers
       - target: ClipboardTextHelper
         link: false
         embed: true
@@ -132,11 +118,8 @@ targets:
       - path: Tests/TinycastTests/Fixtures
         type: folder
         buildPhase: resources
-      # Helper-only: the app never links Vision, PDFKit or Core ML.
+      # Helper-only: the app never links Vision or PDFKit.
       - Tinycast/Features/Clipboard/Service/ClipboardTextExtractor.swift
-      - Tinycast/Features/Dictation/Helper/DictationTensor.swift
-      - Tinycast/Features/Dictation/Helper/DictationTokenizer.swift
-      - Tinycast/Features/Dictation/Helper/DictationMel.swift
     dependencies:
       - target: Tinycast
     configFiles:
@@ -183,33 +166,5 @@ targets:
         # Pinned like ClipboardTextHelper's: release.yml's PRODUCT_NAME would otherwise rename it.
         EXECUTABLE_NAME: FileIndexHelper
         PRODUCT_MODULE_NAME: FileIndexHelper
-        SKIP_INSTALL: YES
-        SWIFT_OPTIMIZATION_LEVEL: -O
-
-  DictationHelper:
-    type: application
-    platform: macOS
-    info:
-      path: Tinycast/Features/Dictation/Helper/Info.plist
-      properties:
-        CFBundleName: "$(DICTATION_EXECUTABLE_NAME)"
-        CFBundleDisplayName: "$(DICTATION_EXECUTABLE_NAME)"
-        LSUIElement: true
-    sources:
-      - Tinycast/Features/Dictation/Helper
-      - Tinycast/Features/Dictation/Model/DictationModel.swift
-      - Tinycast/Features/Dictation/Model/DictationAudioChunks.swift
-      - Tinycast/Features/Dictation/Model/DictationLanguage.swift
-      - Tinycast/Features/Dictation/Service/DictationWire.swift
-      - Tinycast/Platform/PipeFraming.swift
-    configFiles:
-      Debug: Config/Tinycast.xcconfig
-    settings:
-      base:
-        EXECUTABLE_NAME: "$(DICTATION_EXECUTABLE_NAME)"
-        PRODUCT_NAME: "$(DICTATION_EXECUTABLE_NAME)"
-        WRAPPER_NAME: "$(DICTATION_EXECUTABLE_NAME).app"
-        PRODUCT_MODULE_NAME: DictationHelper
-        PRODUCT_BUNDLE_IDENTIFIER: "$(TINYCAST_BUNDLE_IDENTIFIER).dictation"
         SKIP_INSTALL: YES
         SWIFT_OPTIMIZATION_LEVEL: -O

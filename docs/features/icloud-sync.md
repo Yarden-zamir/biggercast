@@ -30,8 +30,7 @@ or a missing folder with known local notes stays unavailable, so it cannot signa
   - the server wins for preferences that `SyncSettingScope` includes,
   - a note or snippet with the same file name but different content is renamed aside, so both
     survive;
-  - a duplicate of an arriving item is removed ("Removing duplicates"); a duplicate MCP server
-    first hands its credentials and trust to the arriving one.
+  - a duplicate of an arriving item is removed ("Removing duplicates").
 
   The same merge runs when sync or a category is turned back on, a notes or snippets folder
   moves, the account switches, or iCloud resets its encrypted data. Turning sync off forgets the
@@ -50,11 +49,10 @@ or a missing folder with known local notes stays unavailable, so it cannot signa
 - **Last write wins per item.** `modifiedAt` is stamped when a change is detected, and ties go to
   the server. An edit beats a remote delete and is uploaded again. The open note with unsaved
   edits keeps them.
-- **No executable and no grant crosses.** Custom commands never sync. An MCP server's trust is
-  each Mac's own. A synced fallback list can turn Run Shell Command off, never on. An extension
+- **No executable and no grant crosses.** Custom commands never sync. A synced fallback list can turn Run Shell Command off, never on. An extension
   installs only where Extensions is on, since that switch is the consent to run third-party code.
   Every feature switch (`*.enabled`) stays per Mac.
-- **Secrets never sync.** AI keys, MCP credentials, extension passwords, OAuth tokens and anything
+- **Secrets never sync.** Extension passwords, OAuth tokens and anything
   in the Keychain stay where they are. User content travels in `encryptedValues`.
 - **A delegate callback never awaits `fetchChanges` or `sendChanges`.** CKSyncEngine traps on it.
   Every `stateUpdate` is persisted, and the ledger, not the engine, is the record of what still
@@ -75,10 +73,6 @@ or a missing folder with known local notes stays unavailable, so it cannot signa
 
 | Group   | Category                                                                     | Data                                                                  |
 | ------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Content | AI Commands & Presets                                                        | chat presets, custom quick actions, the system prompt                 |
-| Content | AI Chat History                                                              | chats without attachments, and the retention setting                  |
-| Content | Dictation                                                                    | `dictation.*` but the model and microphone                            |
-| Content | MCP Servers                                                                  | the server list, without credentials or trust                         |
 | Content | Quicklinks · Notes · Snippets                                                | the items; notes and snippets by file name                            |
 | Content | Clipboard Text · Clipboard Images                                            | text by its content, owned images; off until a Mac opts in            |
 | Content | Window Layouts                                                               | custom sizes, layouts and rooms                                       |
@@ -110,9 +104,8 @@ Mac-specific settings (feature switches, folders, language, search scopes, palet
 
 The sources sit with their features: `SettingsSyncSource` (through the shared `SettingsBindingSet`),
 `EntryShortcutSyncSource` and `LauncherListSyncSource`, `SnippetSyncSource`, `NoteSyncSource`,
-`QuicklinkSyncSource`, `ChatSyncSource`, `ExtensionSyncSource`, `ClipboardSyncSource` (once for
-text, once for images), and `RecordSyncSource` factories for chat presets, quick actions and MCP
-servers.
+`QuicklinkSyncSource`, `ExtensionSyncSource`, `ClipboardSyncSource` (once for
+text, once for images).
 
 ## CloudKit
 

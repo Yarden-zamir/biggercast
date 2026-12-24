@@ -14,144 +14,132 @@ struct HotKeyDispatchTests {
     // MARK: Secure Input equivalents
 
     @Test(arguments: includesShift)
-    func ordinaryDictationGetsPressAndRelease(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        try #require(dictation.center.entries[HotKeyAction.dictation.defaultsKey]).tap()
-        #expect(dictation.presses == 1)
-        #expect(dictation.releases == 1)
+    func anOrdinaryPressRunsOnce(_ includesShift: Bool) throws {
+        let rig = try HyperShortcut(includesShift: includesShift)
+        try #require(rig.center.entries[HyperShortcut.action.defaultsKey]).tap()
+        #expect(rig.presses == 1)
     }
 
     @Test(arguments: includesShift)
     func theEquivalentAnswersOnlyToRightControl(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        let equivalent = try #require(dictation.center.entries[HyperDictation.equivalentID])
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        let equivalent = try #require(rig.center.entries[HyperShortcut.equivalentID])
 
         equivalent.tap(ControlSide.left.flags)
-        #expect(dictation.presses == 0)
-        #expect(dictation.releases == 0)
+        #expect(rig.presses == 0)
 
         equivalent.tap(ControlSide.unknown.flags)
-        #expect(dictation.presses == 0)
-        #expect(dictation.releases == 0)
+        #expect(rig.presses == 0)
 
         equivalent.tap(ControlSide.right.flags)
-        #expect(dictation.presses == 1)
-        #expect(dictation.releases == 1)
+        #expect(rig.presses == 1)
 
         equivalent.tap(ControlSide.both.flags)
-        #expect(dictation.presses == 2)
-        #expect(dictation.releases == 2)
+        #expect(rig.presses == 2)
     }
 
     @Test(arguments: includesShift)
     func aSharedControlCombinationHasOneRegistration(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        #expect(dictation.center.entries.values.count { $0.shortcut == dictation.control } == 1)
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        #expect(rig.center.entries.values.count { $0.shortcut == rig.control } == 1)
     }
 
     @Test(arguments: includesShift)
-    func sharedControlCanRouteHyperToDictation(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        let shared = try #require(dictation.center.entries[HyperDictation.equivalentID])
+    func sharedControlCanRouteHyperToTheCommand(_ includesShift: Bool) throws {
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        let shared = try #require(rig.center.entries[HyperShortcut.equivalentID])
 
         shared.tap(ControlSide.left.flags)
-        #expect(dictation.paletteToggles == 1)
-        #expect(dictation.presses == 0)
-        #expect(dictation.releases == 0)
+        #expect(rig.paletteToggles == 1)
+        #expect(rig.presses == 0)
 
         shared.tap(ControlSide.right.flags)
-        #expect(dictation.paletteToggles == 1)
-        #expect(dictation.presses == 1)
-        #expect(dictation.releases == 1)
+        #expect(rig.paletteToggles == 1)
+        #expect(rig.presses == 1)
     }
 
     @Test(arguments: includesShift)
     func recordingClearsAHeldHyperPressRoute(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        try #require(dictation.center.entries[HyperDictation.equivalentID]).press(ControlSide.right.flags)
-        #expect(dictation.presses == 1)
-        dictation.manager.recordingAction = .togglePalette
-        dictation.manager.recordingAction = nil
-        let resumed = try #require(dictation.center.entries[HyperDictation.equivalentID])
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        try #require(rig.center.entries[HyperShortcut.equivalentID]).press(ControlSide.right.flags)
+        #expect(rig.presses == 1)
+        rig.manager.recordingAction = .togglePalette
+        rig.manager.recordingAction = nil
+        let resumed = try #require(rig.center.entries[HyperShortcut.equivalentID])
         resumed.tap(ControlSide.left.flags)
-        #expect(dictation.presses == 1)
-        #expect(dictation.paletteToggles == 1)
+        #expect(rig.presses == 1)
+        #expect(rig.paletteToggles == 1)
 
         resumed.press(ControlSide.right.flags)
-        #expect(dictation.presses == 2)
-        #expect(dictation.paletteToggles == 1)
+        #expect(rig.presses == 2)
+        #expect(rig.paletteToggles == 1)
     }
 
     @Test(arguments: includesShift)
-    func leavingSecureInputCancelsAnActiveHoldAndRestoresTheOrdinaryRegistration(_ includesShift: Bool) throws
-    {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        try #require(dictation.center.entries[HyperDictation.equivalentID]).press(ControlSide.right.flags)
-        let cancellations = dictation.cancellations
-        dictation.manager.setSecureInputEquivalents(includesShift: nil)
-        #expect(dictation.cancellations == cancellations + 1)
-        #expect(dictation.center.entries[HyperDictation.equivalentID] == nil)
+    func leavingSecureInputRestoresTheOrdinaryRegistration(_ includesShift: Bool) throws {
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        try #require(rig.center.entries[HyperShortcut.equivalentID]).press(ControlSide.right.flags)
+        rig.manager.setSecureInputEquivalents(includesShift: nil)
+        #expect(rig.center.entries[HyperShortcut.equivalentID] == nil)
         #expect(
-            dictation.center.entries[HotKeyAction.togglePalette.defaultsKey]?.shortcut == dictation.control)
+            rig.center.entries[HotKeyAction.togglePalette.defaultsKey]?.shortcut == rig.control)
     }
 
     @Test(arguments: includesShift)
     func unbindingRemovesTheEquivalentAndKeepsTheOrdinaryRegistration(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        dictation.manager.setBinding(nil, for: .dictation)
-        #expect(dictation.center.entries[HyperDictation.equivalentID] == nil)
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        rig.manager.setBinding(nil, for: HyperShortcut.action)
+        #expect(rig.center.entries[HyperShortcut.equivalentID] == nil)
         #expect(
-            dictation.center.entries[HotKeyAction.togglePalette.defaultsKey]?.shortcut == dictation.control)
+            rig.center.entries[HotKeyAction.togglePalette.defaultsKey]?.shortcut == rig.control)
     }
 
     @Test(arguments: includesShift)
     func deletingTheOrdinaryBindingKeepsTheHyperEquivalent(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.enterSecureInput()
-        dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        dictation.manager.setBinding(nil, for: .togglePalette)
-        #expect(dictation.center.entries[HyperDictation.equivalentID]?.shortcut == dictation.control)
-        #expect(dictation.center.entries[HotKeyAction.togglePalette.defaultsKey] == nil)
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.enterSecureInput()
+        rig.manager.setBinding(.combo(rig.control), for: .togglePalette)
+        rig.manager.setBinding(nil, for: .togglePalette)
+        #expect(rig.center.entries[HyperShortcut.equivalentID]?.shortcut == rig.control)
+        #expect(rig.center.entries[HotKeyAction.togglePalette.defaultsKey] == nil)
     }
 
     @Test(arguments: includesShift)
     func sharedControlCanRouteHyperToThePalette(_ includesShift: Bool) throws {
-        let dictation = try HyperDictation(includesShift: includesShift)
-        dictation.manager.setBinding(.combo(dictation.control), for: .dictation)
-        dictation.manager.setBinding(.combo(dictation.hyper), for: .togglePalette)
-        dictation.enterSecureInput()
+        let rig = try HyperShortcut(includesShift: includesShift)
+        rig.manager.setBinding(.combo(rig.control), for: HyperShortcut.action)
+        rig.manager.setBinding(.combo(rig.hyper), for: .togglePalette)
+        rig.enterSecureInput()
         let id = "secureInputEquivalent." + HotKeyAction.togglePalette.defaultsKey
-        let shared = try #require(dictation.center.entries[id])
+        let shared = try #require(rig.center.entries[id])
 
         shared.tap(ControlSide.left.flags)
-        #expect(dictation.presses == 1)
-        #expect(dictation.releases == 1)
-        #expect(dictation.paletteToggles == 0)
+        #expect(rig.presses == 1)
+        #expect(rig.paletteToggles == 0)
 
         shared.tap(ControlSide.right.flags)
-        #expect(dictation.presses == 1)
-        #expect(dictation.releases == 1)
-        #expect(dictation.paletteToggles == 1)
+        #expect(rig.presses == 1)
+        #expect(rig.paletteToggles == 1)
     }
 
     // MARK: Allowance
 
     nonisolated static let actions: [HotKeyAction] = [
-        .command(.aiChat), .customCommand(id: UUID()), .windowCommand(id: .leftHalf),
+        .command(.showNotes), .customCommand(id: UUID()), .windowCommand(id: .leftHalf),
         .windowLayout(id: UUID()), .windowRoom(id: UUID()), .customWindowSize(id: UUID()),
-        .quicklink(id: UUID()), .quickAction(id: UUID()), .appleShortcut(id: UUID()),
-        .snippet(id: "sample"), .extensionCommand(entryID: "sample"), .dictation
+        .quicklink(id: UUID()), .appleShortcut(id: UUID()),
+        .snippet(id: "sample"), .extensionCommand(entryID: "sample")
     ]
 
     @Test func hidingEmojiKeepsTheBindingAndFeatureSwitchesOnlyPauseDispatch() throws {
@@ -450,9 +438,9 @@ struct HotKeyDispatchTests {
         let (manager, center) = Self.manager(on: scratch.defaults)
         center.reserved = [Self.space]
         let binding = HotKeyBinding.combo(Self.space)
-        manager.setBinding(binding, for: .dictation)
+        manager.setBinding(binding, for: HyperShortcut.action)
         let owner = manager.conflictOwner(of: binding, excluding: .togglePalette, includingExternal: true)
-        #expect(owner == manager.displayName(of: .dictation))
+        #expect(owner == manager.displayName(of: HyperShortcut.action))
     }
 
     @Test func aClearedCombinationIsFreeAgain() throws {
@@ -460,8 +448,8 @@ struct HotKeyDispatchTests {
         let (manager, center) = Self.manager(on: scratch.defaults)
         center.reserved = [Self.space]
         let binding = HotKeyBinding.combo(Self.space)
-        manager.setBinding(binding, for: .dictation)
-        manager.setBinding(nil, for: .dictation)
+        manager.setBinding(binding, for: HyperShortcut.action)
+        manager.setBinding(nil, for: HyperShortcut.action)
         center.reserved = []
         #expect(manager.conflictOwner(of: binding, excluding: .togglePalette, includingExternal: true) == nil)
     }
@@ -592,7 +580,7 @@ struct HotKeyDispatchTests {
     static func loadWithNoAuthoredItems(_ manager: HotKeyManager) {
         manager.load(
             customCommandIDs: [], quicklinkIDs: [], windowLayoutIDs: [], windowRoomIDs: [],
-            customWindowSizeIDs: [], quickActionIDs: [])
+            customWindowSizeIDs: [])
     }
 }
 
@@ -607,8 +595,9 @@ private enum ControlSide: UInt64 {
 }
 
 @MainActor
-final class HyperDictation {
-    static let equivalentID = "secureInputEquivalent." + HotKeyAction.dictation.defaultsKey
+final class HyperShortcut {
+    static let action = HotKeyAction.command(.searchEmoji)
+    static let equivalentID = "secureInputEquivalent." + action.defaultsKey
 
     let includesShift: Bool
     let hyper: KeyShortcut
@@ -616,8 +605,6 @@ final class HyperDictation {
     let center: FakeHotKeyCenter
     let manager: HotKeyManager
     private(set) var presses = 0
-    private(set) var releases = 0
-    private(set) var cancellations = 0
     private(set) var paletteToggles = 0
     private let scratch: ScratchDefaults
 
@@ -627,13 +614,11 @@ final class HyperDictation {
         scratch = try ScratchDefaults("hotkey-dispatch")
         (manager, center) = HotKeyDispatchTests.manager(on: scratch.defaults)
         manager.activate()
-        manager.onDictationPressed = { [weak self] in self?.presses += 1 }
-        manager.onDictationReleased = { [weak self] in self?.releases += 1 }
-        manager.onDictationCancelled = { [weak self] in self?.cancellations += 1 }
+        manager.onRunCommand = { [weak self] id in
+            if id == .searchEmoji { self?.presses += 1 }
+        }
         manager.onTogglePalette = { [weak self] in self?.paletteToggles += 1 }
-        manager.dictationEnabled = true
-        manager.dictationHoldToTalk = true
-        manager.setBinding(.combo(hyper), for: .dictation)
+        manager.setBinding(.combo(hyper), for: HyperShortcut.action)
     }
 
     func enterSecureInput() {

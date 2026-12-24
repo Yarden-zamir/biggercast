@@ -24,9 +24,6 @@ struct AppearanceTests {
         DarkLiteral(testDescription: "panelScrim", color: colors.panelScrim, shipped: .black.opacity(0.4)),
         DarkLiteral(
             testDescription: "dialogDimming", color: colors.dialogDimming, shipped: .black.opacity(0.34)),
-        DarkLiteral(
-            testDescription: "contextCardShadow", color: colors.contextCardShadow,
-            shipped: .black.opacity(0.18)),
         DarkLiteral(testDescription: "selection", color: colors.selection, shipped: .white.opacity(0.10)),
         DarkLiteral(testDescription: "rowHover", color: colors.rowHover, shipped: .white.opacity(0.05)),
         DarkLiteral(testDescription: "menuHover", color: colors.menuHover, shipped: .white.opacity(0.10)),

@@ -36,22 +36,25 @@ struct FallbackTests {
     }
 
     @Test func offeredOrderIsTheDefaultAndStoredOrderOverridesIt() {
-        let ai = Fallback.builtin(.quickAI)
+        let define = Fallback.builtin(.define)
         let files = Fallback.builtin(.searchFiles)
         let shell = Fallback.builtin(.runShellCommand)
 
-        #expect(Fallback.ordered([ai, files, shell], by: []) == [ai, files, shell])
-        #expect(Fallback.ordered([ai, files, shell], by: [shell.id, ai.id, files.id]) == [shell, ai, files])
+        #expect(Fallback.ordered([define, files, shell], by: []) == [define, files, shell])
+        #expect(
+            Fallback.ordered([define, files, shell], by: [shell.id, define.id, files.id]) == [
+                shell, define, files
+            ])
     }
 
     @Test func newFallbacksFollowStoredOnesAndRemovedOnesAreSkipped() {
-        let ai = Fallback.builtin(.quickAI)
+        let define = Fallback.builtin(.define)
         let files = Fallback.builtin(.searchFiles)
         let link = Fallback.quicklink(UUID())
 
-        #expect(Fallback.ordered([ai, link, files], by: [files.id, ai.id]) == [files, ai, link])
-        #expect(Fallback.ordered([ai, files], by: [link.id, files.id, ai.id]) == [files, ai])
-        #expect(Fallback.ordered([], by: [ai.id]).isEmpty)
+        #expect(Fallback.ordered([define, link, files], by: [files.id, define.id]) == [files, define, link])
+        #expect(Fallback.ordered([define, files], by: [link.id, files.id, define.id]) == [files, define])
+        #expect(Fallback.ordered([], by: [define.id]).isEmpty)
     }
 
     @Test(arguments: ["todo", "https://github.com/vgnshiyer/py-apple-books.git"])

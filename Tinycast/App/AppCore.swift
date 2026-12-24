@@ -25,9 +25,6 @@ final class AppCore {
         syntheticEventTag: Paster.tinycastEventTag)
     let textInjector: TextInjector
     let hotKeys = HotKeyManager()
-    let dictationAudioDucker = DictationAudioDucker()
-    @ObservationIgnored private(set) lazy var dictationModels =
-        DictationModelStore(idleRelease: settings.dictationIdleRelease)
     @ObservationIgnored private(set) lazy var hyperKey = HyperKeyManager(
         settings: settings, hotKeys: hotKeys)
     @ObservationIgnored private(set) lazy var keyRemaps = KeyRemapManager(settings: settings)
@@ -40,8 +37,6 @@ final class AppCore {
     @ObservationIgnored private var settingsFile: SettingsFileRepository?
     @ObservationIgnored private(set) lazy var settingsBindings = makeSettingsBindings()
     @ObservationIgnored private var appearanceObservation: NSKeyValueObservation?
-    /// The last verdict `trackChatRoute` acted on; nil until it has read one.
-    @ObservationIgnored private var chatsRunTheirOwnTools: Bool?
     @ObservationIgnored private let iconStyle = IconStyleMonitor()
     let favorites = FavoritesStore()
     let visibility = VisibilityStore()
@@ -50,8 +45,6 @@ final class AppCore {
     let calcHistory = CalculatorHistoryStore()
     let currencyRates = CurrencyRateStore()
     let regionNumberFormat = RegionNumberFormatMonitor()
-    let calendarStore = CalendarStore()
-    let meetingClock = MeetingClock()
     let updateChecker = UpdateCheckStore()
     let supportReminders: SupportReminderStore
     let emojiIndex = EmojiIndex()
@@ -66,7 +59,6 @@ final class AppCore {
     let menuSearch = MenuSearchSession()
     let windowSwitch = WindowSwitchSession()
     let activationPolicy = ActivationPolicy()
-    let uninstall = UninstallSession()
     let notesStore: NotesStore
     /// Lazy, so Settings' own process never builds the extension runtime.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(clipboardStore: clipboardStore)
@@ -76,21 +68,6 @@ final class AppCore {
             check: { [weak self] in await self?.extensions.checkGitHubUpdates() ?? .init() },
             lastAnsweredCheck: { [weak self] in self?.extensions.gitHubLastAnsweredCheck },
             announce: { [weak self] in self?.announceGitHubExtensionUpdates($0) }))
-    let chatHistory: ChatHistoryStore
-    let aiChats: AIChatSurfacesState
-    let aiSettings = AISettingsStore(
-        environmentStore: .keychain,
-        isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable })
-    let mcpSettings = MCPSettingsStore()
-    @ObservationIgnored private(set) lazy var mcpOAuth = MCPOAuthManager()
-    @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
-    let quickActionSettings = QuickActionSettingsStore()
-    let customQuickActions = CustomQuickActionStore()
-    let chatPresets = ChatPresetStore()
-    let chatGPTSubscription = ChatGPTSubscriptionManager()
-    let installedAI = InstalledAIManager()
-    let planUsage = PlanUsageMonitor()
-    @ObservationIgnored private var appliedLaunchRevisions: [InstalledAIKind: Int] = [:]
 
     /// Settings' own process only: its line to the main app, which panes read and ask through.
     @ObservationIgnored private(set) var mainApp: MainAppLink?
@@ -105,21 +82,6 @@ final class AppCore {
         windowController: windowController, paletteCoordinator: paletteCoordinator,
         palette: palette,
         showMessage: { [unowned self] in self.showMessage($0, tone: $1) }, core: self)
-    @ObservationIgnored private(set) lazy var dictationCoordinator = DictationCoordinator(
-        settings: settings, hotKeys: hotKeys, models: dictationModels, injector: textInjector,
-        audioDucker: dictationAudioDucker,
-        confirmEnable: { [unowned self] in
-            await self.confirm(
-                title: String(localized: "Enable Dictation?"),
-                message: String(
-                    localized: """
-                        Dictation needs microphone access. To paste into other apps, allow Tinycast \
-                        under “\(Permissions.appControlName)”. Audio is processed on this Mac.
-                        """),
-                symbol: "waveform", confirmTitle: String(localized: "Continue"), tone: .neutral,
-                confirmRole: .standard)
-        },
-        showMessage: { [unowned self] in self.showMessage($0, tone: $1) })
     @ObservationIgnored private(set) lazy var quicklinkCoordinator = QuicklinkCoordinator(
         store: quicklinks, settings: settings,
         appIndex: appIndex, hotKeys: hotKeys, favorites: favorites,
@@ -164,23 +126,6 @@ final class AppCore {
         core: self)
     @ObservationIgnored private(set) lazy var systemActionCoordinator = SystemActionCoordinator(
         paletteCoordinator: paletteCoordinator, core: self)
-    @ObservationIgnored private(set) lazy var uninstallCoordinator = UninstallCoordinator(
-        session: uninstall, palette: palette, paletteCoordinator: paletteCoordinator,
-        appIndex: appIndex, runningApps: runningApps, hotKeys: hotKeys, favorites: favorites,
-        visibility: visibility, ranking: launcherRanking, aliases: aliases,
-        operation: UninstallOperation(
-            confirm: { [unowned self] title, message in
-                await self.confirm(
-                    title: title, message: message, symbol: "trash",
-                    confirmTitle: String(localized: "Move to Trash"))
-            },
-            quit: AppLauncher.quitAwaitingExit,
-            moveToTrash: UninstallRunner.moveToTrash,
-            showNotice: { [unowned self] title, message in
-                await self.showNotice(title: title, message: message, symbol: "trash", tone: .danger)
-            },
-            showMessage: { [unowned self] in self.showMessage($0) }),
-        core: self)
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         extensions: extensions, palette: palette, paletteCoordinator: paletteCoordinator,
         settingsCoordinator: settingsCoordinator, settings: settings, core: self)
@@ -242,7 +187,6 @@ final class AppCore {
         menuSearchCoordinator: menuSearchCoordinator,
         windowSwitchCoordinator: windowSwitchCoordinator,
         notesCoordinator: notesCoordinator, extensionCoordinator: extensionCoordinator,
-        calendarCoordinator: calendarCoordinator,
         core: self)
     @ObservationIgnored private(set) lazy var fallbackCoordinator = FallbackCoordinator(
         store: fallbacks, quicklinks: quicklinks, settings: settings, visibility: visibility,
@@ -256,9 +200,6 @@ final class AppCore {
         palette: palette, paletteCoordinator: paletteCoordinator)
     @ObservationIgnored private(set) lazy var calculatorCoordinator = CalculatorCoordinator(
         calcHistory: calcHistory, paletteCoordinator: paletteCoordinator, core: self)
-    @ObservationIgnored private(set) lazy var calendarCoordinator = CalendarCoordinator(
-        store: calendarStore, clock: meetingClock, appIndex: appIndex, settings: settings,
-        paletteCoordinator: paletteCoordinator, core: self)
     @ObservationIgnored private(set) lazy var fileSearchCoordinator = FileSearchCoordinator(
         settings: settings, appIndex: appIndex, session: fileSearch, indexer: fileIndexer,
         palette: palette, paletteCoordinator: paletteCoordinator,
@@ -269,32 +210,13 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var windowSwitchCoordinator = WindowSwitchCoordinator(
         settings: settings, appIndex: appIndex, session: windowSwitch, palette: palette,
         paletteCoordinator: paletteCoordinator, core: self)
-    @ObservationIgnored private(set) lazy var cameraCoordinator = CameraCoordinator(core: self)
     @ObservationIgnored private(set) lazy var dictionaryCoordinator = DictionaryCoordinator(
         paletteCoordinator: paletteCoordinator)
     @ObservationIgnored private(set) lazy var updateCoordinator = UpdateCoordinator(
         store: updateChecker, core: self)
     @ObservationIgnored private(set) lazy var supportCoordinator = SupportCoordinator(
         store: supportReminders, core: self)
-    @ObservationIgnored private(set) lazy var quickActionCoordinator = QuickActionCoordinator(
-        settings: settings, store: quickActionSettings, customActions: customQuickActions,
-        injector: textInjector, appIndex: appIndex, hotKeys: hotKeys, favorites: favorites,
-        visibility: visibility, ranking: launcherRanking, aliases: aliases,
-        paletteCoordinator: paletteCoordinator, core: self)
     @ObservationIgnored private(set) lazy var cloudSyncCoordinator = CloudSyncCoordinator(core: self)
-    @ObservationIgnored private(set) lazy var mcpCoordinator = MCPCoordinator(
-        settings: settings, store: mcpSettings, manager: mcp, core: self)
-    /// Its own window and lifecycle, like Settings; Quick AI is the palette's half of the feature.
-    @ObservationIgnored private(set) lazy var aiChatCoordinator = AIChatCoordinator(
-        chats: aiChats, settings: settings, appIndex: appIndex,
-        paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
-        core: self)
-    @ObservationIgnored private(set) lazy var planUsageCoordinator = PlanUsageCoordinator(
-        monitor: planUsage, settings: settings, aiSettings: aiSettings, installedAI: installedAI,
-        subscription: chatGPTSubscription, core: self)
-    @ObservationIgnored private(set) lazy var quickAICoordinator = QuickAICoordinator(
-        chats: aiChats, settings: settings, palette: palette,
-        paletteCoordinator: paletteCoordinator, core: self)
     @ObservationIgnored private(set) lazy var deepLinkCoordinator = DeepLinkCoordinator(
         scheme: AppURLScheme.current, settings: settings, hotKeys: hotKeys,
         paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
@@ -325,12 +247,9 @@ final class AppCore {
     private init() {
         let launcherRanking = LauncherRankingStore()
         let settings = AppSettings()
-        let chatHistory = ChatHistoryStore(directory: AppPaths.applicationSupport())
         self.launcherRanking = launcherRanking
         self.settings = settings
-        self.chatHistory = chatHistory
         supportReminders = SupportReminderStore(settings: settings)
-        aiChats = AIChatSurfacesState(history: chatHistory)
         appIndex = AppIndex(ranking: launcherRanking, aliases: aliases)
         let clipboardManager = ClipboardManager(store: clipboardStore, settings: settings)
         self.clipboardManager = clipboardManager
@@ -350,7 +269,9 @@ final class AppCore {
     func start(launchedByUser: Bool) {
         Signposts.interval("AppCore.start") {
             NSApp.setActivationPolicy(.accessory)
-            dictationAudioDucker.recover()
+            if settings.settingsFileEnabled {
+                RemovedFeatureSettingsMigration.run(fileURL: AppPaths.settingsFile())
+            }
             load()
             loadHotKeys()
             pinnedEmoji.onPersistenceFailure = { [weak self] in
@@ -366,13 +287,6 @@ final class AppCore {
             menuSearchCoordinator.applyEnabled()
             fileSearchCoordinator.applyPolicy()
             notesCoordinator.applyEnabled()
-            aiChatCoordinator.applyEnabled()
-            planUsageCoordinator.applyEnabled()
-            mcpCoordinator.applyEnabled()
-            customQuickActions.onChange = { [weak self] _ in
-                self?.quickActionCoordinator.applyCustomQuickActionsPresence()
-            }
-            quickActionCoordinator.applyEnabled()
             customCommands.onChange = { [weak self] _ in
                 self?.customCommandCoordinator.applyCustomCommandsPresence()
             }
@@ -407,7 +321,6 @@ final class AppCore {
                 }
             }
             updateCoordinator.applyEnabled()
-            calendarCoordinator.applyEnabled()
             emojiCoordinator.applyEnabled()
             currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }
@@ -420,9 +333,6 @@ final class AppCore {
             snippetListener.healthTicker = healthTicker
 
             hotKeys.onTogglePalette = { [weak self] in self?.paletteCoordinator.togglePalette() }
-            hotKeys.onDictationPressed = { [weak self] in self?.dictationCoordinator.pressed() }
-            hotKeys.onDictationReleased = { [weak self] in self?.dictationCoordinator.released() }
-            hotKeys.onDictationCancelled = { [weak self] in self?.dictationCoordinator.cancel() }
             hotKeys.onRunCommand = { [weak self] id in self?.launcherCoordinator.runCommand(id) }
             hotKeys.onRunCustomCommand = { [weak self] id in
                 self?.customCommandCoordinator.runCustomCommand(id: id)
@@ -442,9 +352,6 @@ final class AppCore {
             }
             hotKeys.onOpenQuicklink = { [weak self] id in
                 self?.quicklinkCoordinator.openQuicklinkFromHotKey(id: id)
-            }
-            hotKeys.onRunQuickAction = { [weak self] id in
-                self?.quickActionCoordinator.run(id: id)
             }
             hotKeys.onRunAppleShortcut = { [weak self] id in
                 self?.appleShortcutCoordinator.run(id: id)
@@ -514,8 +421,6 @@ final class AppCore {
         guard let link = ProcessLink<SettingsWire.ToMainApp, SettingsWire.ToSettings>.standardIO()
         else { return terminate() }
         load()
-        chatPresets.load()
-        if settings.calendarEnabled { calendarStore.start() }
         track({ _ = $0.snippetsEnabled }, reproject: { $0.applySnippetsStoreEnabled() })
         let mainApp = MainAppLink(link: link, mirror: makeSharedStateMirror, core: self)
         self.mainApp = mainApp
@@ -529,8 +434,6 @@ final class AppCore {
     /// Stops only what Settings' process started for its panes; the main app's engines are its own.
     func prepareSettingsForTermination() {
         snippetsStore.stop()
-        chatGPTSubscription.stop()
-        installedAI.stop()
     }
 
     /// Both roles: preferences applied and stores loaded; nothing here registers, taps or polls.
@@ -543,14 +446,8 @@ final class AppCore {
         observeEffectiveAppearance()
         appIndex.start(settings: settings)
         Task { await appIndex.refresh() }
-        installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
-        chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
-        // Before `hotKeys.load` even when off: the prune reads both. docs/features/quicklinks.md
-        customQuickActions.load()
         quicklinks.load()
         hotKeys.displayName = { [weak self] action in self?.hotKeyDisplayName(for: action) }
-        hotKeys.dictationEnabled = settings.dictationEnabled
-        hotKeys.dictationHoldToTalk = settings.dictationMode == .pushToTalk
         KeyShortcut.displayedHyperChord = { [settings] in
             guard settings.hyperKey != .none else { return nil }
             return KeyShortcut.hyperChord(includesShift: settings.hyperKeyIncludesShift)
@@ -565,8 +462,7 @@ final class AppCore {
             quicklinkIDs: Set(quicklinks.quicklinks.map(\.id)),
             windowLayoutIDs: Set(windowLayouts.layouts.map(\.id)),
             windowRoomIDs: Set(rooms.rooms.map(\.id)),
-            customWindowSizeIDs: Set(customWindowSizes.sizes.map(\.id)),
-            quickActionIDs: Set(customQuickActions.actions.map(\.id)))
+            customWindowSizeIDs: Set(customWindowSizes.sizes.map(\.id)))
     }
 
     private func reportInstall(_ report: UpdateCheckStore.InstallReport?) {
@@ -594,7 +490,6 @@ final class AppCore {
 
     func handleReopen() {
         if settingsCoordinator.focusExisting() { return }
-        if aiChatCoordinator.focusExisting() { return }
         if onboardingCoordinator.focusExisting() { return }
         if supportCoordinator.focusExisting() { return }
         if customCommandCoordinator.focusOutputWindow() { return }
@@ -627,7 +522,6 @@ final class AppCore {
         guard visibility.allowsHotKey(action) else { return false }
         // A disabled feature drops its commands from the launcher; their shortcuts go too.
         switch action {
-        case .dictation: return settings.dictationEnabled
         case .command(let id): return appIndex.isCommandEnabled(id)
         case .windowCommand, .customWindowSize, .windowLayout, .windowRoom:
             return settings.windowManagementEnabled
@@ -636,7 +530,6 @@ final class AppCore {
         // Snippets load after `start()`; observing `snippets` re-registers them once they arrive.
         case .snippet(let id):
             return settings.snippetsEnabled && snippetsStore.record(id: id)?.snippet.isEnabled == true
-        case .quickAction: return settings.quickActionsEnabled
         case .quicklink(let id):
             return settings.quicklinksEnabled && quicklinks.quicklink(id: id)?.isEnabled == true
         case .appleShortcut: return settings.appleShortcutsEnabled
@@ -657,8 +550,6 @@ final class AppCore {
             return customCommands.command(id: id)?.name
         case .quicklink(let id):
             return quicklinks.quicklink(id: id)?.name
-        case .quickAction(let id):
-            return customQuickActions.action(id: id)?.name
         case .windowLayout(let id):
             return windowLayouts.layout(id: id)?.name
         case .windowRoom(let id):
@@ -671,20 +562,13 @@ final class AppCore {
             return snippetsStore.record(id: id)?.snippet.name
         case .extensionCommand(let entryID):
             return appIndex.apps.first { $0.kind == .extensionCommand && $0.id == entryID }?.name
-        case .togglePalette, .dictation, .command, .systemAction, .windowCommand:
+        case .togglePalette, .command, .systemAction, .windowCommand:
             return nil
         }
     }
 
     func flushNotesForTermination() async {
         await notesCoordinator.prepareForTermination()
-    }
-
-    func stopDictationForTermination() async {
-        if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
-        dictationAudioDucker.restoreImmediately()
-        await dictationAudioDucker.waitForTransition()
-        await dictationModels.stop()
     }
 
     /// Idempotent: both switches are tracked, and either one flipping re-runs the whole decision.
@@ -729,7 +613,6 @@ final class AppCore {
     }
 
     func prepareForTermination() {
-        if settings.dictationEnabled { dictationCoordinator.prepareForTermination() }
         settingsFile?.flush()
         cloudSyncCoordinator.flush()
         clipboardTextIndexer?.stop()
@@ -745,64 +628,8 @@ final class AppCore {
         textInjector.prepareForTermination()
         snippetListener.stop()
         snippetsStore.stop()
-        aiChats.reset()
-        chatGPTSubscription.stop()
-        mcpOAuth.stop()
-        mcp.stop()
-        installedAI.stop()
         updateCoordinator.installStagedUpdate()
         if relaunchRequested { RelaunchRunner.relaunchAfterExit(Bundle.main.bundleURL) }
-    }
-
-    /// Only the tool whose own path or variables changed is checked again; the rest keep running.
-    private func applyInstalledLaunches() {
-        let revisions = aiSettings.launchRevisions
-        let enabled =
-            settings.aiEnabled || settings.quickActionsEnabled
-            ? aiSettings.enabledInstalledProviders : []
-        for kind in InstalledAIKind.allCases where appliedLaunchRevisions[kind] != revisions[kind] {
-            guard enabled.contains(kind) else { continue }
-            if kind == .codex {
-                chatGPTSubscription.stop()
-                chatGPTSubscription.refresh()
-            } else {
-                installedAI.refresh(kind: kind)
-            }
-        }
-        appliedLaunchRevisions = revisions
-    }
-
-    @discardableResult
-    func applyInstalledAILifecycle() -> Task<Void, Never> {
-        let enabledKinds =
-            settings.aiEnabled || settings.quickActionsEnabled
-            ? aiSettings.enabledInstalledProviders : []
-        var tasks: [Task<Void, Never>] = []
-        if enabledKinds.contains(.codex) {
-            tasks.append(
-                chatGPTSubscription.phase == .idle
-                    ? chatGPTSubscription.refresh()
-                    : chatGPTSubscription.currentRefreshTask())
-        } else {
-            chatGPTSubscription.stop()
-        }
-        tasks.append(installedAI.ensure(enabledKinds: enabledKinds))
-        return Task { for task in tasks { await task.value } }
-    }
-
-    /// Permissive guardrails: the text transformed is the reader's own, which `.default` refuses.
-    func quickActionProvider(for action: QuickAction) throws -> any AIProvider {
-        quickActionSettings.repairModel(
-            against: aiSettings.connections, fallback: aiSettings.defaultModel)
-        guard let selection = quickActionSettings.model(for: action) ?? aiSettings.defaultModel
-        else {
-            throw AIProviderError.unavailable(
-                String(localized: "Choose a model in Settings \u{2192} Quick Actions."))
-        }
-        return try AIProviderFactory.make(
-            selection: selection, settings: aiSettings, subscription: chatGPTSubscription,
-            installedAI: installedAI,
-            guardrails: .permissiveContentTransformations)
     }
 
     // MARK: - Feature switches
@@ -812,15 +639,6 @@ final class AppCore {
         track({ _ = $0.appearance }, reproject: { $0.applyAppearance() })
         track({ _ = $0.animationsEnabled }, reproject: { $0.applyMotion() })
         track({ _ = $0.iconStyle }, reproject: { $0.applyIconStyle() })
-        track(
-            {
-                _ = $0.dictationEnabled
-                _ = $0.dictationMode
-            },
-            reproject: {
-                $0.hotKeys.dictationHoldToTalk = $0.settings.dictationMode == .pushToTalk
-                $0.hotKeys.dictationEnabled = $0.settings.dictationEnabled
-            })
         track({ _ = $0.snippetsFolder }, reproject: { $0.applySnippetsFolder() })
     }
 
@@ -880,45 +698,7 @@ final class AppCore {
         track({ _ = $0.notesEnabled }, reproject: { $0.notesCoordinator.applyEnabled() })
         track(
             { _ = $0.notesShowsInMenuBar }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
-        track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
-        track({ _ = $0.aiEnabled }, reproject: { $0.planUsageCoordinator.applyEnabled() })
-        track({ _ = $0.widgetLayout }) { core in
-            core.widgets.layoutChanged()
-            core.planUsageCoordinator.applyEnabled()
-        }
-        track(
-            aiSettings, { _ = $0.usageMenuBarEnabled },
-            reproject: { $0.planUsageCoordinator.applyEnabled() })
-        track(
-            { _ = $0.dictationIdleRelease },
-            reproject: {
-                $0.dictationModels.setIdleRelease($0.settings.dictationIdleRelease)
-            })
-        track(
-            {
-                _ = $0.aiEnabled
-                _ = $0.mcpEnabled
-            }, reproject: { $0.mcpCoordinator.applyEnabled() })
-        track(
-            { _ = $0.quickActionsEnabled },
-            reproject: { $0.quickActionCoordinator.applyEnabled() })
-        track({ _ = $0.calendarEnabled }, reproject: { $0.calendarCoordinator.applyEnabled() })
-        track(
-            {
-                _ = $0.calendarShowInLauncher
-                _ = $0.calendarLauncherLimit
-            }, reproject: { $0.calendarCoordinator.publishEntries() })
-        track(
-            { _ = $0.calendarSpan },
-            reproject: { $0.calendarCoordinator.applySpan() })
-        track(
-            {
-                _ = $0.autoJoinMeetings
-                _ = $0.menuBarEvents
-                _ = $0.calendarMenuBarDisplay
-                _ = $0.menuBarLinkedEventsOnly
-                _ = $0.hideCurrentEvent
-            }, reproject: { $0.calendarCoordinator.applyClock() })
+        track({ _ = $0.widgetLayout }, reproject: { $0.widgets.layoutChanged() })
         track(
             {
                 _ = $0.fileSearchScopes
@@ -938,23 +718,11 @@ final class AppCore {
         track(
             { _ = $0.clipboardRetention },
             reproject: { $0.clipboardCoordinator.applyRetention($0.settings.clipboardRetention) })
-        track(aiSettings, { _ = $0.retention }, reproject: { $0.aiChatCoordinator.applyRetention() })
-        track(aiSettings, { _ = $0.launchRevisions }, reproject: { $0.applyInstalledLaunches() })
-        // Settings' process flips these, so the tools they start must follow here, not in a pane.
-        track(
-            {
-                _ = $0.aiEnabled
-                _ = $0.quickActionsEnabled
-            }, reproject: { _ = $0.applyInstalledAILifecycle() })
-        track(
-            aiSettings, { _ = $0.enabledInstalledProviders },
-            reproject: { _ = $0.applyInstalledAILifecycle() })
         track({ _ = $0.extensionsEnabled }, reproject: { $0.extensionCoordinator.applyEnabled() })
         track(
             { _ = $0.extensionsShowInLauncher },
             reproject: { $0.extensionCoordinator.applyExtensionsLauncherPresence() })
         track({ _ = $0.notesFolder }, reproject: { $0.applyNotesFolder() })
-        trackChatRoute()
     }
 
     /// `.system` resolves to `nil`, so AppKit follows macOS with nothing polling.
@@ -1023,26 +791,13 @@ final class AppCore {
         }
     }
 
-    /// Re-arms on whatever `allowsHotKeyAction` read: feature switches, visibility, dictation.
+    /// Re-arms on whatever `allowsHotKeyAction` read: feature switches, visibility.
     private func trackHotKeyAllowance() {
         withObservationTracking {
             hotKeys.applyAllowance()
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackHotKeyAllowance() }
         }
-    }
-
-    /// A chat route that runs its own MCP client decides which servers Tinycast runs itself.
-    private func trackChatRoute() {
-        let runsOwnTools = withObservationTracking {
-            aiChatCoordinator.everyChatRunsItsOwnTools
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.trackChatRoute() }
-        }
-        // Re-read on every streaming flush, so only a changed verdict reaches the servers.
-        defer { chatsRunTheirOwnTools = runsOwnTools }
-        guard let previous = chatsRunTheirOwnTools, previous != runsOwnTools else { return }
-        mcpCoordinator.applyEnabled()
     }
 
     /// Hyper's chosen key, and the key its mapping still holds while a change is under way.
@@ -1116,8 +871,7 @@ final class AppCore {
             installedEntries: { [appIndex] in appIndex.apps }, aliases: aliases, visibility: visibility,
             shortcuts: shortcuts)
         let bindings = SettingsFileSchema.bindings(
-            settings: settings, ai: aiSettings, quickActions: quickActionSettings,
-            shortcuts: shortcuts, launcher: launcher,
+            settings: settings, shortcuts: shortcuts, launcher: launcher,
             windowManagement: WindowManagementSettingsFile(
                 sizes: customWindowSizes, layouts: windowLayouts, rooms: rooms, aliases: aliases,
                 shortcuts: shortcuts))
@@ -1135,7 +889,6 @@ final class AppCore {
         UpdateActivity(
             isExpandingSnippet: textInjector.isDelivering,
             isRunningExtension: extensions.running != nil,
-            isUninstalling: uninstall.isTrashing,
             isRecordingHotKey: hotKeys.recordingAction != nil,
             isShowingDialog: isShowingDialog,
             isPaletteVisible: paletteCoordinator.isVisible)

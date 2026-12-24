@@ -8,7 +8,7 @@ struct DeepLinkTests {
     static let snippetPath = "/Users/me/Snippets/Sign off ✍️.md"
 
     enum StoredRow: CaseIterable, Sendable {
-        case customWindowSize, windowLayout, windowRoom, quickAction, customCommand, quicklink
+        case customWindowSize, windowLayout, windowRoom, customCommand, quicklink
         case appleShortcut
 
         var prefix: String {
@@ -16,7 +16,6 @@ struct DeepLinkTests {
             case .customWindowSize: CustomWindowSize.entryIDPrefix
             case .windowLayout: WindowLayout.entryIDPrefix
             case .windowRoom: Room.entryIDPrefix
-            case .quickAction: CustomQuickAction.entryIDPrefix
             case .customCommand: CustomCommand.entryIDPrefix
             case .quicklink: Quicklink.entryIDPrefix
             case .appleShortcut: AppleShortcut.entryIDPrefix
@@ -28,7 +27,6 @@ struct DeepLinkTests {
             case .customWindowSize: .customWindowSize(id: id)
             case .windowLayout: .windowLayout(id: id)
             case .windowRoom: .windowRoom(id: id)
-            case .quickAction: .quickAction(id: id)
             case .customCommand: .customCommand(id: id)
             case .quicklink: .quicklink(id: id)
             case .appleShortcut: .appleShortcut(id: id)
@@ -43,7 +41,7 @@ struct DeepLinkTests {
         + [.snippet(id: "/Users/me/Snippets/a.md")]
 
     static let unnamedActions: [HotKeyAction] = [
-        .togglePalette, .dictation, .app(bundleID: "com.apple.Safari"),
+        .togglePalette, .app(bundleID: "com.apple.Safari"),
         .settingsPane(bundleID: "com.apple.Wallpaper-Settings.extension"),
         .extensionCommand(entryID: "extension:demo/search"), .command(.quit)
     ]
@@ -169,12 +167,6 @@ struct DeepLinkTests {
         let note = "Groceries & plans?.md"
         let url = DeepLink.url(forNote: note, scheme: Self.scheme)
         #expect(url.flatMap { DeepLink(url: $0, scheme: Self.scheme) } == .note(name: note))
-    }
-
-    @Test func aChatsLinkReadsBackAsItsID() {
-        let chat = UUID()
-        let url = DeepLink.url(forChat: chat, scheme: Self.scheme)
-        #expect(url.flatMap { DeepLink(url: $0, scheme: Self.scheme) } == .chat(id: chat))
     }
 
     @Test func onlyALinkFromOutsideMayOpenAQuicklink() {
@@ -350,7 +342,6 @@ struct DeepLinkTests {
         (HotKeyAction.command(.clipboardHistory), false),
         (.command(.createQuicklink), false),
         (.command(.pasteSequentially), true),
-        (.command(.openCamera), true),
         (.windowCommand(id: .leftHalf), true),
         (.customCommand(id: UUID()), true)
     ])

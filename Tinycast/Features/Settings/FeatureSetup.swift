@@ -19,11 +19,9 @@ enum SetupFeature: Hashable, Codable, Sendable {
         case .settingsPane: return .pane(.systemSettings)
         case .systemAction: return .pane(.systemActions)
         case .quicklink: return .pane(.quicklinks)
-        case .quickAction: return .pane(.quickActions)
         case .appleShortcut: return .pane(.appleShortcuts)
         case .snippet: return .pane(.snippets)
         case .extensionCommand: return .pane(.extensions)
-        case .dictation: return .pane(.dictation)
         case .togglePalette: return nil
         }
     }
@@ -47,10 +45,6 @@ enum SetupFeature: Hashable, Codable, Sendable {
         case .pane(.emoji): !settings.emojiEnabled
         case .pane(.extensions): !settings.extensionsEnabled
         case .pane(.navigation): !settings.navigationEnabled
-        case .pane(.calendar): !settings.calendarEnabled
-        case .pane(.ai): !settings.aiEnabled
-        case .pane(.quickActions): !settings.quickActionsEnabled
-        case .pane(.dictation): !settings.dictationEnabled
         case .pane(.appleShortcuts): !settings.appleShortcutsEnabled
         case .pane: false
         }

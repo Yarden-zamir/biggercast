@@ -9,8 +9,7 @@ Favorites and Suggestions show the representative, while the other copies remain
 Version subtitles distinguish copies; equal or missing versions also show the containing folder.
 Return opens the selected path with running-application substitution disabled, so a different running
 version cannot replace it. Restart also reopens the selected path. Bundle-ID-based operations such as
-Window Layouts retain macOS's default running-application substitution. Uninstall is unavailable while
-indexed copies share the bundle ID, because their support files and preferences may be shared.
+Window Layouts retain macOS's default running-application substitution.
 
 The `AppInstallationTests` suite covers the shipped index, app-wide preferences and localized app
 names. Launching, quitting and restarting a chosen copy is checked by hand, in the
@@ -102,7 +101,7 @@ refreshes collapse into a single trailing scan.
 | title            | the display name                                                                                                                          | the query read into Latin | yes                                |
 | alternate titles | the bundle's names in the user's other languages and English, a renamed bundle's file name, `CFBundleAlternateNames`, a snippet's keyword | the query as typed        | yes                                |
 | subtitle         | an extension's title, or a row's own subtitle in its place                                                                                | the query read into Latin | yes                                |
-| keywords         | the declared Info.plist name, an extension command's `keywords`, a meeting's calendar, and the title and subtitle joined both ways        | the query read into Latin | no: they only make an entry appear |
+| keywords         | the declared Info.plist name, an extension command's `keywords`, and the title and subtitle joined both ways                             | the query read into Latin | no: they only make an entry appear |
 
 An entry appears when the user's alias is an exact or prefix hit, or when any field passes the
 sensitivity; an alias that is neither counts as one more alternate title. Bundle identifiers and
@@ -151,7 +150,7 @@ shows anything that aligns.
 The first rule that separates two entries decides:
 
 1. An exact alias.
-2. A boosted term (`ai` and `chat` for AI Chat), unless the other entry is used more.
+2. A boosted term, unless the other entry is used more.
 3. Past three characters, an exact title or alternate title.
 4. An exact past search term.
 5. An exact subtitle, so typing an extension's title lists its commands.
@@ -175,10 +174,10 @@ the Zed app: rule 3 only protects an exact title past three characters.
 ### Kind priority and boosts
 
 - **Apps win the ties.** `KindDescriptor.rankPriority` puts applications (4) above command-like kinds
-  (3), quicklinks (2), and System Settings panes and meetings (1), so a first-party app is never
+  (3), quicklinks (2), and System Settings panes (1), so a first-party app is never
   shadowed by the Tinycast command named after it: Calculator over Calculator History.
-- **One boosted command.** Only AI Chat carries boosted terms (`CommandID.boostedTerms`); boosting Show
-  Notes would shadow Apple's Notes.
+- **No command is boosted.** `LauncherOrder.Signals.boostedTerms` stays for the comparator, unused;
+  boosting Show Notes would shadow Apple's Notes.
 - **Two entries with the same alias** fall through to the next rule.
 
 `settings` is the case these were measured against. Apple declares `Settings` in System Settings'
@@ -286,8 +285,7 @@ never expand a category; short queries retain ordinary search ranking.
 
 A partial category query never reorders the ordinary search. Its ranked matches, including apps and
 aliases, lead under Results in relevance order, so the best match keeps the row Return opens. The
-category's remaining entries follow under their section headers in usage order, and meetings retain
-agenda order. Those sections follow publication order, so visible rows and flat selection stay aligned;
+category's remaining entries follow under their section headers in usage order. Those sections follow publication order, so visible rows and flat selection stay aligned;
 `AppIndex.Results.matchCount` tells the view where the ranked rows end. Visibility still applies
 downstream. The result limit bounds ordinary matches, while whole categories remain uncapped, as they
 are for an empty query.
@@ -333,15 +331,14 @@ A **fallback** is the other half of the query-driven idea: a command the query i
 offered under a `Use “…” with…` header **below every result**, whatever the query says. A contextual
 row leads because it recognised the query; a fallback trails because nothing did.
 
-`Fallback` (`Launcher/Model/`) is the whole vocabulary: `.builtin(Builtin)` for the four shipped
+`Fallback` (`Launcher/Model/`) is the whole vocabulary: `.builtin(Builtin)` for the three shipped
 destinations and `.quicklink(UUID)` for a user's own. `Builtin` exists rather than a bare `CommandID`
-so `FallbackCoordinator.run` is **exhaustive**: a fifth built-in cannot compile without saying where
+so `FallbackCoordinator.run` is **exhaustive**: a fourth built-in cannot compile without saying where
 its query goes. `Fallback.id` is deliberately the row's own `AppEntry.id`, which is what lets a stored
 order name a live row across a rename or a reinstall.
 
 | Fallback          | Where the query goes                                                                  | Offered when                                              |
 | ----------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Quick AI          | a fresh Quick AI chat, question already sent (`QuickAICoordinator.ask`)               | `aiEnabled`                                               |
 | Search Files      | the file-search screen, already narrowed                                              | `fileSearchEnabled`                                       |
 | Run Shell Command | `/bin/zsh`, streamed into the Command Output window                                   | always                                                    |
 | Define Word       | the dictionary screen, already showing the entry (see [dictionary.md](dictionary.md)) | the Define Word command is visible in Settings › Commands |
@@ -374,7 +371,7 @@ pane as well as from the launcher, and reorders through ↑/↓ buttons like a f
 introducing this codebase's first drag-reorder.
 
 **A fallback row is not a result, and `LauncherScreen.Row` says so.** `.fallback` is its own case
-with a `fallback-` prefixed id, because Quick AI can be a ranked hit _and_ a fallback in the same
+with a `fallback-` prefixed id, because Search Files can be a ranked hit _and_ a fallback in the same
 list, and two rows sharing one id would collapse in `ForEach`. That is also why `LauncherList` takes
 a `selectedRowID` rather than an entry id. Nothing about a fallback row is learned, pinned or
 revealed: `activate` routes to `FallbackCoordinator.run` instead of `LauncherCoordinator.launch`, and
@@ -407,7 +404,7 @@ Settings ▸ Window Management passes each command, custom size, layout and room
 dims the field when the entry is hidden from launcher search, whose entry the ranker never sees.
 
 Aliases ride along in a settings backup (`launcherAliases`), and deleting what an alias points at
-(uninstalling an app, deleting a quicklink or custom command, uninstalling an extension) removes it
+(deleting a quicklink or custom command, uninstalling an extension) removes it
 with the entry's other per-entry preferences.
 
 ### Alternate names
@@ -470,30 +467,27 @@ per-item reset in its Actions menu, and users can clear all learned ranking in G
 
 ## The empty list
 
-Favorites, then Meetings, then Suggestions, then one section per kind. Meetings sit above
-Suggestions because a meeting is worth opening only until it ends. They keep the agenda's start
-order, including in the `Meetings` category listing, regardless of title or past usage. Each remaining
+Favorites, then Suggestions, then one section per kind. Each
 kind section is sorted by the tiebreak, so what the user opens comes first and never-used entries still
 read alphabetically below it. The sort runs within each contiguous kind run of the publication order,
 so the sectioned view stays 1:1 with the flat selection.
 
 ### Suggestions
 
-`LauncherSuggestions.select` chooses at most five from every visible entry that is not a favorite, a
-meeting, an AI command or Tinycast itself. AI is the lowest priority, so Quick AI and AI Chat are
-never suggested, however often they are opened:
+`LauncherSuggestions.select` chooses at most five from every visible entry that is not a favorite
+or Tinycast itself:
 
 1. up to two apps or extensions installed in the last five minutes and never opened:
    `AppEntry.installedAt` is the bundle's added-to-directory date;
 2. entries with a score above 1 and no bound shortcut, in empty-list order: a shortcut is already the
    faster way in;
 3. while fewer than five, built-in commands with no alias or shortcut, by
-   `CommandID.suggestionPriority`: Clipboard History, Search Files, My Schedule, Search Emoji &
+   `CommandID.suggestionPriority`: Clipboard History, Search Files, Search Emoji &
    Symbols, then Create Quicklink and Create Snippet. A command whose feature is off is absent from the
    index, so it is never offered.
 
 A suggested entry leaves its kind section below, so no row appears twice. `AppIndex.Results` carries
-`favoriteCount`, `meetingCount`, `suggestionCount` and, for a typed query, `matchCount`, which
+`favoriteCount`, `suggestionCount` and, for a typed query, `matchCount`, which
 `LauncherScreen` hands to `LauncherList` for its leading headers. **Show suggestions** in Settings › General › Search turns the section
 off (`launcherShowsSuggestions`, carried by a settings backup). `HotKeyManager.revision` is part of
 `AppIndex`'s results key, because binding a shortcut takes an entry out of the section.
@@ -631,26 +625,6 @@ Only the display name is indexed. Activation resolves the stable UUID through th
 to `ShellCommandRunner`; see [custom-commands.md](custom-commands.md) for persistence, hotkeys and
 execution semantics.
 
-## Quick Actions
-
-`AppEntry.Kind.quickAction` is one section holding both halves. `CommandID.fixGrammar`, `.rewrite`,
-`.translate` and `.summarize` publish the shipped four while `quickActionsEnabled` is on, each
-carrying the action's own title and glyph so the launcher row and the settings row can never drift.
-`CommandID.init(_ action: BuiltInQuickAction)` is exhaustive, so a fifth cannot reach the launcher
-without one. They report `CommandID.entryKind`, the one place a catalog command claims a section other
-than Commands.
-
-Custom actions arrive through `AppIndex.setCustomQuickActions` as `quick-action:<uuid>` entries,
-sorted by when they were made, and bind `HotKeyAction.quickAction(id:)`.
-
-Quick Actions are one of the panes in `SettingsTab.ownedCommands`, so `Enable Commands` does not reach
-them. **There is deliberately no `Enable Quick Actions` category toggle** either: a
-`LauncherItemsSection(kind: .quickAction)` would be a second switch over rows the pane already lists.
-
-Activation hands the action to `QuickActionCoordinator.run(_:)` **without** hiding the palette first:
-the coordinator reads the displaced app and then hides, because after the hide the frontmost app is
-Tinycast. See [quick-actions.md](quick-actions.md).
-
 ## Notes commands
 
 `CommandID.showNotes`, `.createNote`, and `.searchNotes` publish the three Notes entry points while the
@@ -672,9 +646,9 @@ and three places read it: `FeatureCommandsSection` draws the pane's rows from it
 category gate for it in both `isVisible` and `allowsHotKey`. Stamping the entry rather than sniffing its
 id is what keeps "which pane owns this" out of the entry-ID namespace.
 
-Eleven panes own commands today: AI, Quick Actions, File Search, Notes, Snippets, Navigation,
-Window Management, Clipboard, Emoji, Calendar and Quicklinks. What is left in Settings › Commands is
-the set no feature switch governs: Calculator History, Open Camera, the three backup commands, Check
+Eight panes own commands today: File Search, Notes, Snippets, Navigation,
+Window Management, Clipboard, Emoji and Quicklinks. What is left in Settings › Commands is
+the set no feature switch governs: Calculator History, Define Word, Manage Widgets, the three backup commands, Check
 for Updates, Tinycast Settings, About, Support and Quit.
 
 A pane's list is also its display order, so `CommandID`'s declaration order is grouped by owner.
@@ -741,10 +715,10 @@ favorites and keeps its selection when one is toggled.
 
 ### Widgets and the start of the results
 
-[Launcher widgets](widgets.md) occupy one selectable row before the Join Meeting card when Search
+[Launcher widgets](widgets.md) occupy one selectable row before the results when Search
 is empty. `LauncherScreen` records the prefix length as `entryStart` when it constructs the rows.
 Use that offset for favorites, including files, their actions and reselection after edits.
-`WidgetNavigation` compensates for a join card or widget row appearing or disappearing. The
+`WidgetNavigation` compensates for the widget row appearing or disappearing. The
 normal landing row remains the first result after the widgets. A nonempty query removes the row.
 
 ### ⌘-digit slots
@@ -792,7 +766,7 @@ Search** pauses the shortcut until the feature is turned back on.
 
 The row is offered only where Settings can undo it, and `KindDescriptor.canHideFromSearch` is that
 rule: per kind, and a new `Kind` case has to answer it to compile. Applications, System Settings,
-Commands, Quick Actions, System Actions, Window Commands, Window Layouts, Rooms and extension commands each
+Commands, System Actions, Window Commands, Window Layouts, Rooms and extension commands each
 draw a per-row checkbox in their pane, so they carry it. Snippets do not: their pane lists a record
 with its own switches, not a launcher checkbox; a hide nothing in Settings can visibly undo is a
 trap, not a shortcut. Quicklinks and custom commands differ: each editor has its own **Show in root

@@ -22,15 +22,13 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
 │ CustomWindowSize{,Store} · Room/* ·                                        │
 │ PaletteRowIndex ·                                                          │
-│ Uninstall{Target,SearchRoot,Rules,Protection,Plan} ·                       │
 │ Quicklink{,Destination,Store,Archive} · AppleShortcut · Notes/Model/* ·    │
 │ Snippets/Model/* ·                                                         │
 │ ShellCommandRunner · DoubleTap{Modifier,Detector} · ClipboardStore ·       │
 │ RaycastDecoder · Scrypt · AppSettingsKey · SettingsBackupCoverage          │
 │ SettingsFile{JSON,Key,Value,Format,Binding,Issue,Identity} ·               │
 │ HotKeySpelling · WindowManagementFileFormat ·                              │
-│ MeetingLink · MeetingEvent · UpcomingWindow · MeetingDay · MenuBarSummary  │
-│ AutoJoinPolicy · EventDraft · SupportReminderSchedule ·                    │
+│ SupportReminderSchedule ·                                                  │
 │ MenuSearch{Item,Shortcut,Query,TreeNode,SnapshotPolicy,Target} ·           │
 │ WindowSwitch{Entry,Order,Query}                                            │
 └──────────────────────────────────┬─────────────────────────────────────────┘
@@ -40,12 +38,11 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ AppIndex · FileIndexer · SettingsPaneScanner ·                             │
 │ AXWindowAccess · AXScreens · WindowInventory · WindowLayoutRunner ·        │
 │ RoomWindowSweep · RoomRunner ·                                             │
-│ IconCache · WindowMover · UninstallScanner · UninstallRunner ·             │
+│ IconCache · WindowMover ·                                                  │
 │ SystemActionRunner · QuicklinkLauncher · TextInjector ·             │
 │ SnippetKeywordListener · NotesRepository · CurrencyRateStore · Paster ·    │
 │ HotKeyCenter · HyperKeyTap · KeyboardRemapper · ModifierTapMonitor ·       │
 │ SecureInputMonitor · RunningAppsMonitor ·                                  │
-│ CalendarStore · MeetingLauncher · MeetingClock · CameraSession ·           │
 │ SupportReminderStore · AXMenuAccess · WindowZOrder · WindowSwitchSweep ·   │
 │ AppleShortcutRunner · SettingsFileRepository · SettingsFileMonitor ·       │
 │ WindowManagementSettingsFile                                               │
@@ -91,13 +88,12 @@ the shared primitives and system shims every feature draws on. Neither may depen
 `AppCore.shared` (`App/AppCore.swift`) is a `@MainActor` singleton owning every long-lived thing in the
 app: the stores (`AppIndex`, `ClipboardStore`, `SnippetsStore`, `QuicklinkStore`, `CustomCommandStore`,
 `FavoritesStore`, `VisibilityStore`, `AliasStore`, `LauncherRankingStore`, `CalculatorHistoryStore`,
-`CurrencyRateStore`, `FrequentEmojiStore`, `CalendarStore`), the managers, monitors and clocks
+`CurrencyRateStore`, `FrequentEmojiStore`), the managers, monitors and clocks
 (`ClipboardManager`, the opt-in `ClipboardTextIndexer`, the opt-in `SettingsFileRepository`, the
 `SettingsBindingSet` it shares with iCloud Sync,
 `HotKeyManager`, `HyperKeyManager`, `RunningAppsMonitor`,
 `SnippetKeywordListener`), the shared state
-(`AppSettings`, `PaletteState`, `FileSearchSession`, `MenuSearchSession`, `UninstallSession`,
-`MeetingClock`), `NotesStore`, the twenty-two feature coordinators (`CloudSyncCoordinator` owns the
+(`AppSettings`, `PaletteState`, `FileSearchSession`, `MenuSearchSession`), `NotesStore`, the feature coordinators (`CloudSyncCoordinator` owns the
 opt-in iCloud Sync session) and the
 window controllers.
 
@@ -129,19 +125,12 @@ to a process that exits, and the helper (which has no database, clipboard or set
 handed an input path and answers with bounded text down a pipe. Its `thumbnail` mode writes the
 clipboard's downscaled image copies, so a full-size decode stays out of the app unless that fails.
 
-Dictation similarly runs its model adapters in a bundled helper, with bounded in-memory audio and
-text over pipes. The coordinator keeps microphone capture, UI and insertion in Tinycast; the model
-store starts the helper on demand and reaps it after the selected idle delay or a model switch.
-`AppCore` owns the audio ducker and starts volume recovery on every launch, even when Dictation is off.
-
 ## Entry points and windows
 
 `TinycastLaunch` (`@main`) pins the interface language, then runs `TinycastApp`, which declares
-only two `MenuBarExtra` scenes: Tinycast's own item and the
-calendar's, each inserted by one preference and independent of the other; everything else visible is
-driven imperatively from AppKit. Notes' item and the AI usage gauge are `NSStatusItem`s their
-coordinators add and remove (`NotesCoordinator`, `PlanUsageCoordinator`), since a gauge drawn per
-read and a menu of hosted rows are AppKit's to own. Extension menu extras are dynamic
+only one `MenuBarExtra` scene, Tinycast's own item, inserted by a preference; everything else visible
+is driven imperatively from AppKit. Notes' item is an `NSStatusItem` that `NotesCoordinator` adds and
+removes. Extension menu extras are dynamic
 `NSStatusItem`s owned entirely by `Features/Extensions/`, through `ExtensionManager`, with no scene
 or lifecycle wiring in the core.
 
@@ -167,12 +156,8 @@ or lifecycle wiring in the core.
   Markdown over the literal source, switches among local Markdown files and stays visible on focus
   loss. The displayed string is the canonical file source; there is no source/display mapping.
   See [features/notes.md](features/notes.md).
-- **AI Chat**: a titled `AppWindowController` window owned by `AIChatCoordinator`: an
-  `NSSplitViewController` with a collapsible sidebar of saved chats beside the open conversation, as
-  Settings is built. The conversation lives on `AppCore.aiChats`, not the window, so closing it cancels
-  nothing. Quick AI is the same feature's palette screen. See [features/ai.md](features/ai.md).
-- **The main menu**: shaped by `TinycastApp`'s `.commands`, which rebinds ⌘Q to Close Window for the AI
-  Chat window. It is only ever on screen while a titled window is open, so it is those windows' menu
+- **The main menu**: shaped by `TinycastApp`'s `.commands`, which drops ⌘Q, so no window
+  quits the agent by accident. It is only ever on screen while a titled window is open, so it is those windows' menu
   bar. It must stay declarative. Settings' process declares its own, in `SettingsApp`.
 - **Dialogs**: borderless `DialogPanel`s driven by `DialogController`, the app's only presenter for
   confirmations, failure reports and value prompts outside Settings, whose panes ask with SwiftUI's
@@ -183,11 +168,6 @@ or lifecycle wiring in the core.
   height its content measured. Every route into it (the palette's menu circle, Settings → About, the
   menu bar, the launcher, and the 30-day reminder) lands on `showSupport()`, which is what moves the
   reminder's anchor. See [features/support.md](features/support.md).
-- **The camera surfaces**: a borderless, non-activating `CameraPanel` at `.floating`, in two
-  shapes over one `CameraSession`: `CameraPreviewController`, owned by `CalendarCoordinator`, gates a
-  join and doubles as auto join's confirmation; `CameraCoordinator`, owned by `AppCore`, is the
-  standalone `Open Camera` command. See [features/camera.md](features/camera.md) and
-  [features/calendar.md](features/calendar.md).
 - **HUDs** are separate, because a dialog asks and a HUD reports: `MessageHUDController` (the pill) and
   `VolumeHUDController` (the level box), both over a shared `HUDPresenter` that owns the
   one-at-a-time, auto-dismiss and fade policy. See [ui.md](ui.md#dialogs--hud).
@@ -209,7 +189,6 @@ Tinycast is the main app and the processes it starts, and each of those links to
 | Settings              | this executable again, `--role=settings`                          | while its window is open               |
 | `ClipboardTextHelper` | text recognition and the thumbnail for one clipboard item         | one item                               |
 | `FileIndexHelper`     | the File Search crawl                                             | one crawl                              |
-| Tinycast Dictation    | the dictation model adapters, as a helper app with its own bundle | until the idle delay or a model switch |
 
 Three rules decide where new work runs:
 
@@ -262,7 +241,7 @@ and nothing is copied.
   collections are atomic. Settings reapplies later unacknowledged edits when a value arrives, so a
   pane keeps the user's latest input while the main app catches up. Each process writes the
   resulting values into its defaults before its stores reload, since cfprefsd delivers writes late.
-  Quicklinks, chat presets, custom quick actions, the login item and the learning stores (ranking,
+  Quicklinks, the login item and the learning stores (ranking,
   frequent emoji, calculator history) are domains, re-read whole; the ranking's write settles before the
   peer is told. A store a pane writes outside defaults must be a `SharedDomain`, or the main app writes
   its stale copy back; `AppCore` binds every case in a switch, so a new one fails to build until both
@@ -271,8 +250,8 @@ and nothing is copied.
   and `AppSettings.reload()` switches over every `AppSettingsKey`, so a new key fails to build until it
   is adopted.
 - **Work only the main app can do** goes as a `SettingsAction`: the palette editors, rooms, running a
-  layout, iCloud Sync, the file index, dictation models, the settings file, updates and Support. MCP
-  edits, authentication, backup operations and extension changes use the same request and reply
+  layout, iCloud Sync, the file index, the settings file, updates and Support. Backup
+  operations and extension changes use the same request and reply
   lifecycle. Losing the connection finishes all pending requests. What only the main app
   knows comes back as `MainAppStatus`, rebuilt under observation and sent when it changes. Panes reach
   both through `MainAppLink` in the environment.
@@ -344,9 +323,9 @@ Tinycast/
   Migrations/       one-shot repairs, each deleted after one stable release (migrations.md)
   Features/
     PaletteRowIndex.swift   the flat selection index, palette-owned, so it sits at the top
-    Launcher/ Clipboard/ Calculator/ Calendar/ Emoji/ FileSearch/ MenuSearch/ Notes/
-    Quicklinks/ Snippets/ Uninstall/ SystemActions/ CustomCommands/ HotKeys/ Backup/
-    WindowManagement/ Onboarding/ Updates/ Support/ AI/ Settings/
+    Launcher/ Clipboard/ Calculator/ Emoji/ FileSearch/ MenuSearch/ Notes/
+    Quicklinks/ Snippets/ SystemActions/ CustomCommands/ HotKeys/ Backup/
+    WindowManagement/ Onboarding/ Updates/ Support/ Settings/
     Extensions/
         Model/      pure: what the suites pin hardest
         Service/    effects: stores, monitors, runners, AppKit glue

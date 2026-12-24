@@ -74,73 +74,12 @@ final class WidgetCoordinator {
         return source == listedSource ? listing ?? [] : source.summaries ?? []
     }
 
-    var now: Date { core.meetingClock.now }
-
-    var agendaEmptyTitle: String {
-        core.calendarCoordinator.cardedMeeting == nil
-            ? String(localized: "No upcoming events") : String(localized: "No other meetings")
-    }
-
-    var agenda: [MeetingEvent] {
-        guard settings.calendarEnabled, core.calendarStore.access == .granted else { return [] }
-        let current = core.calendarCoordinator.cardedMeeting?.id
-        return core.calendarCoordinator.agenda.filter { $0.id != current }
-    }
-
-    var chats: [ChatConversation] {
-        settings.aiEnabled ? core.chatHistory.conversations : []
-    }
-
-    var replying: Set<UUID> { core.aiChats.answeringIDs }
-
-    struct UsageReading: Identifiable {
-        let provider: PlanUsage.Provider
-        let window: PlanUsage.Window
-        let status: String?
-        var id: String { provider.rawValue + "." + window.id }
-    }
-
-    var usage: [UsageReading] {
-        guard settings.aiEnabled else { return [] }
-        let now = Date()
-        return core.planUsageCoordinator.availableProviders.flatMap { provider -> [UsageReading] in
-            guard let entry = core.planUsage.entries[provider], let usage = entry.usage else { return [] }
-            let status: String?
-            switch entry.note(at: now) {
-            case .refreshFailed?: status = String(localized: "Couldn't refresh")
-            case .updated(let age)?:
-                let duration = PlanUsageFormat.duration(age, locale: .current)
-                status = String(localized: "Updated \(duration) ago")
-            case nil: status = nil
-            }
-            return usage.windows.map { UsageReading(provider: provider, window: $0, status: status) }
-        }
-    }
-
-    var hasUsageProvider: Bool { !core.planUsageCoordinator.availableProviders.isEmpty }
-
-    var usageMessage: String {
-        if usageLoading { return String(localized: "Checking usage…") }
-        return hasUsageProvider ? String(localized: "Couldn't read usage") : String(localized: "Connect")
-    }
-
-    private var usageLoading: Bool {
-        core.planUsageCoordinator.isCheckingProviders
-            || core.planUsage.entries.values.contains(where: \.isRefreshing)
-    }
-
     func setup(for widget: LauncherWidget) -> SettingsTab? {
         switch widget {
-        case .agenda where !settings.calendarEnabled || core.calendarStore.access != .granted: .calendar
         case .notes where !settings.notesEnabled: .notes
-        case .aiUsage, .chatSessions: settings.aiEnabled ? nil : .ai
         case .weather where settings.weatherPlace == nil: .widgets
         default: nil
         }
-    }
-
-    func setUsageVisible(_ visible: Bool) {
-        core.planUsageCoordinator.setWidgetVisible(visible)
     }
 
     func collect(_ kinds: Set<LauncherWidget>) async {
@@ -238,9 +177,7 @@ final class WidgetCoordinator {
         let columns = max(1, span / 3)
         switch widget {
         case .weather: return span <= 4 ? 1 : min(9, span - 2)
-        case .agenda: return span == 3 ? 1 : columns * 2
-        case .aiUsage: return count > 4 ? columns * 2 : min(4, span / 2)
-        case .notes, .chatSessions: return columns * 2
+        case .notes: return columns * 2
         case .worldClocks: return columns * 3
         default: return 1
         }
@@ -251,11 +188,8 @@ final class WidgetCoordinator {
         let count: Int
         switch widget {
         case .weather: count = forecast?.remaining(at: Date()).count ?? 0
-        case .agenda: count = agenda.count
         case .worldClocks: count = layout.zones.count
         case .notes: count = layout.hideTitles ? 0 : notes.count
-        case .chatSessions: count = layout.hideTitles ? 0 : chats.count
-        case .aiUsage: count = usage.count
         default: return 1
         }
         let perPage = capacity(widget, count: count)

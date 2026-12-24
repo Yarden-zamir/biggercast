@@ -66,7 +66,7 @@ struct WidgetTests {
     @Test func allElevenOrderedWidthsRoundTrip() throws {
         var layout = WidgetLayout()
         #expect(layout.visible.isEmpty)
-        #expect(LauncherWidget.allCases.count == 10)
+        #expect(LauncherWidget.allCases.count == 7)
         var shapes = Set<[Int]>()
         for kind in LauncherWidget.allCases.prefix(4) {
             layout.add(kind)
@@ -88,15 +88,15 @@ struct WidgetTests {
 
     @Test func addingRemovingMovingAndReplacingPreserveAValidLayout() {
         var layout = WidgetLayout()
-        layout.add(.agenda)
+        layout.add(.worldClocks)
         layout.add(.network)
         layout.add(.notes)
-        layout.resize(.agenda, to: 6)
-        layout.move(.agenda, to: 1)
+        layout.resize(.worldClocks, to: 6)
+        layout.move(.worldClocks, to: 1)
         #expect(layout.slots.map(\.span) == [3, 6, 3])
         layout.hidden = true
         #expect(layout.visible.isEmpty)
-        layout.add(.memory, replacing: .agenda)
+        layout.add(.memory, replacing: .worldClocks)
         #expect(layout.visible.map(\.kind) == [.network, .memory, .notes])
         #expect(layout.visible.map(\.span) == [3, 6, 3])
         #expect(layout.size(for: .memory, step: 1) == nil)
@@ -126,49 +126,37 @@ struct WidgetTests {
         #expect(decode("cpu", 6)?.hideTitles == true)
         #expect(decode("notes", 6) == nil)
         #expect(decode("unknown", 6) == nil)
-        #expect(decode("agenda", 3) == nil)
-        #expect(decode("agenda", 6.1) == nil)
-        #expect(decode("agenda", Double.greatestFiniteMagnitude) == nil)
-        #expect(decode("agenda", 6, zones: []) == nil)
-        #expect(decode("agenda", 6, zones: ["Asia/Dhaka", "Asia/Dhaka"]) == nil)
-        #expect(decode("agenda", 6, zones: ["not-a-zone"]) == nil)
+        #expect(decode("worldClocks", 3) == nil)
+        #expect(decode("worldClocks", 6.1) == nil)
+        #expect(decode("worldClocks", Double.greatestFiniteMagnitude) == nil)
+        #expect(decode("worldClocks", 6, zones: []) == nil)
+        #expect(decode("worldClocks", 6, zones: ["Asia/Dhaka", "Asia/Dhaka"]) == nil)
+        #expect(decode("worldClocks", 6, zones: ["not-a-zone"]) == nil)
     }
 
-    @MainActor @Test func aMeetingDueOnReopenOnlyTakesSelectionAfterAReset() {
-        let palette = PaletteState()
+    @Test func aReopenedLauncherLandsOnTheFirstResultOnlyAfterAReset() {
         var layout = WidgetLayout()
         layout.add(.notes)
-        for reset in [true, false] {
-            palette.noteVisible(false)
-            if reset { palette.prepare(mode: .launcher) }
-            let hidden = WidgetNavigation(
-                slots: layout.slots, meetingID: nil, isPoppedToRoot: palette.isPoppedToRoot)
-            palette.noteVisible(true)
-            let shown = WidgetNavigation(
-                slots: layout.slots, meetingID: "due", isPoppedToRoot: palette.isPoppedToRoot)
-            #expect(!shown.isPoppedToRoot)
-            #expect(shown.selection(after: hidden, at: 1, count: 3) == (reset ? 1 : 2))
-        }
+        let row = WidgetNavigation(slots: layout.slots)
+        let reset = WidgetNavigation(slots: layout.slots, isPoppedToRoot: true)
+        #expect(row.selection(after: reset, at: 2, count: 3) == 1)
+        #expect(row.selection(after: row, at: 2, count: 3) == 2)
     }
 
-    @Test func joinWindowAndWidgetChangesPreserveTheSelectedFavorite() {
-        let empty = WidgetNavigation(slots: [], meetingID: nil)
+    @Test func widgetChangesPreserveTheSelectedFavorite() {
+        let empty = WidgetNavigation(slots: [])
         var layout = WidgetLayout()
         layout.add(.notes)
-        layout.add(.agenda)
-        let row = WidgetNavigation(slots: layout.slots, meetingID: nil)
-        let meeting = WidgetNavigation(slots: layout.slots, meetingID: "today")
+        layout.add(.worldClocks)
+        let row = WidgetNavigation(slots: layout.slots)
         #expect(row.selection(after: empty, at: 0, count: 4) == 1)
-        #expect(meeting.selection(after: row, at: 1, count: 5) == 2)
-        #expect(row.selection(after: meeting, at: 2, count: 4) == 1)
-        #expect(row.selection(after: meeting, at: 1, count: 4) == 1)
-        #expect(meeting.selection(after: row, at: 0, count: 5) == 0)
-        #expect(empty.selection(after: meeting, at: 4, count: 3) == 2)
+        #expect(row.selection(after: row, at: 0, count: 4) == 0)
+        #expect(empty.selection(after: row, at: 3, count: 3) == 2)
         #expect(empty.selection(after: row, at: 0, count: 0) == 0)
-        layout.remove(.agenda)
-        let reduced = WidgetNavigation(slots: layout.slots, meetingID: nil)
-        #expect(reduced.card(after: row, selected: .agenda) == .notes)
-        #expect(meeting.card(after: row, selected: .agenda) == .agenda)
+        layout.remove(.worldClocks)
+        let reduced = WidgetNavigation(slots: layout.slots)
+        #expect(reduced.card(after: row, selected: .worldClocks) == .notes)
+        #expect(row.card(after: reduced, selected: .worldClocks) == .worldClocks)
     }
 
     @Test func ratesUseElapsedTimeAndIgnoreInterfaceChanges() throws {
@@ -536,18 +524,5 @@ struct WidgetTests {
         _ = await WidgetCoordinator.NotesSource(store: store).list()
         #expect(store.isDirty)
         #expect(store.source == "Unsaved")
-    }
-
-    @MainActor @Test func usagePausePreservesOnlyTheLastReadingUntilAccountChange() {
-        let monitor = PlanUsageMonitor()
-        monitor.providers = { [.chatGPT] }
-        monitor.start()
-        let sample = PlanUsage(plan: "Pro", windows: [], resetCredit: nil)
-        monitor.apply(sample, for: .chatGPT, startedAt: .now)
-        monitor.stop(keepingReadings: true)
-        #expect(!monitor.isRunning)
-        #expect(monitor.usage[.chatGPT] == sample)
-        monitor.drop(.chatGPT)
-        #expect(monitor.entries.isEmpty)
     }
 }

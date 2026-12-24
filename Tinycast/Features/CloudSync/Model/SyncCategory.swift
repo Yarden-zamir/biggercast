@@ -2,7 +2,7 @@ import Foundation
 
 /// What the iCloud Sync pane lists; each optional one is a per-Mac choice, on unless `isOptIn`.
 enum SyncCategory: String, CaseIterable, Codable, Sendable {
-    case aiCommands, aiChats, dictation, mcpServers, quicklinks, notes, snippets
+    case quicklinks, notes, snippets
     case clipboardText, clipboardImages, windowLayouts, extensions
     case launchAtLogin, showInMenuBar, appearance, interfaceSize, windowMode
     case hotkeysAndAliases, favoritesAndFallbacks, otherSettings
@@ -13,8 +13,8 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
 
     var group: Group {
         switch self {
-        case .aiCommands, .aiChats, .dictation, .mcpServers, .quicklinks, .notes, .snippets,
-            .clipboardText, .clipboardImages, .windowLayouts, .extensions:
+        case .quicklinks, .notes, .snippets, .clipboardText, .clipboardImages, .windowLayouts,
+            .extensions:
             .content
         case .launchAtLogin, .showInMenuBar, .appearance, .interfaceSize, .windowMode: .general
         case .hotkeysAndAliases, .favoritesAndFallbacks, .otherSettings: .always
@@ -29,8 +29,7 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
     /// Whether the pane counts its items; a setting is one value, not a collection.
     var isCounted: Bool {
         switch self {
-        case .aiCommands, .aiChats, .mcpServers, .quicklinks, .notes, .snippets, .clipboardText,
-            .clipboardImages, .extensions:
+        case .quicklinks, .notes, .snippets, .clipboardText, .clipboardImages, .extensions:
             true
         default: false
         }
@@ -38,10 +37,6 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .aiCommands: String(localized: "AI Commands & Presets")
-        case .aiChats: String(localized: "AI Chat History")
-        case .dictation: String(localized: "Dictation")
-        case .mcpServers: String(localized: "MCP Servers")
         case .quicklinks: String(localized: "Quicklinks")
         case .notes: String(localized: "Notes")
         case .snippets: String(localized: "Snippets")
@@ -63,10 +58,6 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
     /// A whole feature's row is that feature's tab icon; a part of one takes only its tint.
     var symbol: String {
         switch self {
-        case .aiCommands: "sparkles"
-        case .aiChats: "bubble.left.fill"
-        case .dictation: "waveform"
-        case .mcpServers: "server.rack"
         case .quicklinks: "link"
         case .notes: "text.page.fill"
         case .snippets: "curlybraces"
@@ -87,8 +78,6 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
 
     var tint: IconTint {
         switch self {
-        case .aiCommands, .aiChats, .mcpServers: .purple
-        case .dictation: .pink
         case .quicklinks: .blue
         case .notes: .yellow
         case .snippets: .brown
@@ -105,18 +94,12 @@ enum SyncCategory: String, CaseIterable, Codable, Sendable {
     /// The pane's info tip; nil where the title says it all.
     var detail: String? {
         switch self {
-        case .aiChats:
-            String(localized: "Attachments stay on the Mac they were added on.")
-        case .mcpServers:
-            String(localized: "Credentials stay on each Mac, and a new server asks before it runs.")
         case .extensions:
             String(
                 localized: """
                     Store extensions install on every Mac where Extensions is on. Passwords and file \
                     paths in their preferences stay on each Mac.
                     """)
-        case .dictation:
-            String(localized: "The model and microphone stay on each Mac.")
         case .clipboardImages:
             String(localized: "Images count toward your iCloud storage.")
         case .hotkeysAndAliases:

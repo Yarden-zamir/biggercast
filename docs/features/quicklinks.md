@@ -119,7 +119,7 @@ the row below already carries the glyph.
 
 **`{selection}` is never a field, and an empty one fails.** It is read when the link opens, after
 every owed argument is in, through the two tiers in
-[quick-actions.md](quick-actions.md#reading-the-selection): Accessibility, then a ⌘C. The ⌘C is sent
+[snippets.md](snippets.md): Accessibility, then a ⌘C. The ⌘C is sent
 at most once per open, only when the expansion reads `{selection}`, and with the palette hidden
 first, since it holds key. A refused read or secure field skips the copy entirely.
 If the app or its helper denies access, the HUD names the permission for the current macOS

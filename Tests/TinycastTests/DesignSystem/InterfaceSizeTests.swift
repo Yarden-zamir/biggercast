@@ -34,11 +34,7 @@ struct InterfaceSizeTests {
         Length(
             "spacing.emojiSectionSpacing", \.spacing.emojiSectionSpacing, Theme.Spacing.emojiSectionSpacing),
         Length(
-            "spacing.chatTranscriptBottom", \.spacing.chatTranscriptBottom, Theme.Spacing.chatTranscriptBottom
-        ),
-        Length(
             "spacing.chatFollowTailSlack", \.spacing.chatFollowTailSlack, Theme.Spacing.chatFollowTailSlack),
-        Length("spacing.chatLine", \.spacing.chatLine, Theme.Spacing.chatLine),
         Length("radius.panel", \.radius.panel, Theme.Radius.panel),
         Length("radius.row", \.radius.row, Theme.Radius.row),
         Length("radius.formField", \.radius.formField, Theme.Radius.formField),
@@ -51,7 +47,6 @@ struct InterfaceSizeTests {
         Length("radius.dialog", \.radius.dialog, Theme.Radius.dialog),
         Length("radius.thumbnail", \.radius.thumbnail, Theme.Radius.thumbnail),
         Length("radius.glyph", \.radius.glyph, Theme.Radius.glyph),
-        Length("radius.attachmentChip", \.radius.attachmentChip, Theme.Radius.attachmentChip),
         Length("radius.card", \.radius.card, Theme.Radius.card),
         Length("radius.codeBlock", \.radius.codeBlock, Theme.Radius.codeBlock),
         Length("radius.keyCap", \.radius.keyCap, Theme.Radius.keyCap),
@@ -68,8 +63,6 @@ struct InterfaceSizeTests {
         Length("size.rowIcon", \.size.rowIcon, Theme.Size.rowIcon),
         Length("size.resultRowIcon", \.size.resultRowIcon, Theme.Size.resultRowIcon),
         Length("size.colorDot", \.size.colorDot, Theme.Size.colorDot),
-        Length("size.calendarBarWidth", \.size.calendarBarWidth, Theme.Size.calendarBarWidth),
-        Length("size.calendarBarHeight", \.size.calendarBarHeight, Theme.Size.calendarBarHeight),
         Length("size.keyCap", \.size.keyCap, Theme.Size.keyCap),
         Length("size.compactKeyCap", \.size.compactKeyCap, Theme.Size.compactKeyCap),
         Length("size.heroKeyCap", \.size.heroKeyCap, Theme.Size.heroKeyCap),
@@ -104,22 +97,6 @@ struct InterfaceSizeTests {
         Length("size.emojiGridInset", \.size.emojiGridInset, Theme.Size.emojiGridInset),
         Length("size.markdownListMarker", \.size.markdownListMarker, Theme.Size.markdownListMarker),
         Length("size.markdownQuoteBar", \.size.markdownQuoteBar, Theme.Size.markdownQuoteBar),
-        Length("size.chatMessageAction", \.size.chatMessageAction, Theme.Size.chatMessageAction),
-        Length("size.chatImageThumb", \.size.chatImageThumb, Theme.Size.chatImageThumb),
-        Length("size.chatSourceBadge", \.size.chatSourceBadge, Theme.Size.chatSourceBadge),
-        Length("size.chatJumpToLatest", \.size.chatJumpToLatest, Theme.Size.chatJumpToLatest),
-        Length("size.chatAttachmentGlyph", \.size.chatAttachmentGlyph, Theme.Size.chatAttachmentGlyph),
-        Length("size.chatAttachmentThumb", \.size.chatAttachmentThumb, Theme.Size.chatAttachmentThumb),
-        Length("size.chatAttachmentInset", \.size.chatAttachmentInset, Theme.Size.chatAttachmentInset),
-        Length(
-            "size.chatAttachmentRemove", \.size.chatAttachmentRemove, Theme.Size.chatAttachmentRemove),
-        Length("size.quickActionPanel", \.size.quickActionPanel, Theme.Size.quickActionPanel),
-        Length("size.quickActionHeaderIcon", \.size.quickActionHeaderIcon, Theme.Size.quickActionHeaderIcon),
-        Length("size.quickActionScrollFade", \.size.quickActionScrollFade, Theme.Size.quickActionScrollFade),
-        Length("size.quickActionPanelBody", \.size.quickActionPanelBody, Theme.Size.quickActionPanelBody),
-        Length(
-            "size.quickActionPanelMinBody", \.size.quickActionPanelMinBody, Theme.Size.quickActionPanelMinBody
-        ),
         Length("size.dialogCompactWidth", \.size.dialogCompactWidth, Theme.Size.dialogCompactWidth),
         Length("size.dialogWidth", \.size.dialogWidth, Theme.Size.dialogWidth),
         Length("size.dialogButtonHeight", \.size.dialogButtonHeight, Theme.Size.dialogButtonHeight),
@@ -157,7 +134,6 @@ struct InterfaceSizeTests {
         let typography = InterfaceMetrics.standard.typography
         #expect(abs(typography.searchFieldSize - Theme.Typography.searchFieldSize) < 0.001)
         #expect(typography.searchFieldNSFont == Theme.Typography.searchFieldNSFont)
-        #expect(typography.chipNSFont == Theme.Typography.chipNSFont)
     }
 
     // MARK: Extension forms

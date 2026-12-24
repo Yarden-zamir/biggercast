@@ -12,7 +12,7 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
   controller stays the authority.
 - **The flat `selection` index must match the visible row order exactly.** Highlight and activation
   read the same index in `LauncherScreen.rows`. A widget row consumes one index, as does each
-  calculator, color or meeting card. Section headers never consume an index.
+  calculator or color card. Section headers never consume an index.
 - **A menu owns native text input while it is open.** Its panel becomes key so the menu field gets an
   AppKit field editor; the palette field stays mounted and inert beneath it.
 - **The search field is never mounted conditionally.** A screen that owns the keyboard itself hides it
@@ -64,13 +64,9 @@ Closing a palette menu explicitly restores search focus after its panel returns 
 `prepare` is one of four motions over the screen; see [Navigation](#navigation).
 
 Hiding schedules Pop to Root Search, and `PaletteWindowController.popToRoot` is its only path: the
-palette returns to the launcher _and_ chat starts a new conversation, at once or after
-`popToRootTimeout`, unless a re-summon inside that window consumes the pending reset first. An
-unfinished chat is a thing being done, exactly like a typed query, so the screen and the conversation
-are reset together rather than the screen alone. A reply still streaming is one exception: it was
-asked for, and resetting would throw the answer away. Nothing is lost either way: a conversation is
-written to Chat History, and the AI Chat window's sidebar, as soon as it has a message. The other is
-an extension's browser sign-in: while `ExtensionManager.isSigningIn`, hiding schedules no reset and a
+palette returns to the launcher, at once or after
+`popToRootTimeout`, unless a re-summon inside that window consumes the pending reset first. The
+exception is an extension's browser sign-in: while `ExtensionManager.isSigningIn`, hiding schedules no reset and a
 re-summon counts as preserved, because a reset would stop the command and cancel its sign-in.
 
 Each `PaletteMode` maps to one type conforming to `PaletteScreen`, and the protocol is what keeps the
@@ -84,8 +80,7 @@ Where a reset leaves the highlight is the screen's to say too. Every reset (an o
 new filter) goes through `RootPaletteView.land()`, which reads `landingSelection`, so handlers that
 fire in one update agree whatever order they run in. `onAppear` lands as well: the first show builds
 the view after `prepare` has run, so no change handler ever sees that reset. Most screens land on
-row 0. The launcher lands on the first result after the [widgets](widgets.md), including a meeting
-that became due while the launcher was closed. [Clipboard](clipboard.md#pinned-entries) lands past
+row 0. The launcher lands on the first result after the [widgets](widgets.md). [Clipboard](clipboard.md#pinned-entries) lands past
 its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 
 | Mode                   | Screen                      | Inner list                                                                                               |
@@ -95,12 +90,8 @@ its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 | `.calculatorHistory`   | `CalculatorHistoryScreen`   | `CalculatorHistoryList`                                                                                  |
 | `.emoji`               | `EmojiScreen`               | `EmojiGridView`                                                                                          |
 | `.fileSearch`          | `FileSearchScreen`          | `FileSearchList` (see [file-search.md](file-search.md))                                                  |
-| `.schedule`            | `ScheduleScreen`            | `ScheduleList` (see [calendar.md](calendar.md))                                                          |
-| `.eventEditor`         | `EventEditorScreen`         | `EventEditorView` (see [calendar.md](calendar.md#create-event))                                          |
 | `.customCommandEditor` | `CustomCommandEditorScreen` | `CustomCommandEditorView` (see [custom-commands.md](custom-commands.md#launcher-editor))                 |
 | `.customCommands`      | `CustomCommandListScreen`   | `CustomCommandList` + script preview (see [custom-commands.md](custom-commands.md#launcher-integration)) |
-| `.meetingDetails`      | `MeetingDetailsScreen`      | `MeetingDetailsView` (see [calendar.md](calendar.md#the-details-page))                                   |
-| `.uninstall`           | `UninstallScreen`           | `UninstallList` (see [uninstall.md](uninstall.md))                                                       |
 | `.quicklinks`          | `QuicklinkListScreen`       | `QuicklinkList` + preview (see [quicklinks.md](quicklinks.md#search-quicklinks))                         |
 | `.quicklinkEditor`     | `QuicklinkEditorScreen`     | `QuicklinkEditorView` (see [quicklinks.md](quicklinks.md#launcher-editor))                               |
 | `.snippets`            | `SnippetsScreen`            | `SnippetsList` + preview (see [snippets.md](snippets.md#search-snippets))                                |
@@ -108,12 +99,11 @@ its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 | `.dictionary`          | `DictionaryScreen`          | `DictionaryEntryView` (see [dictionary.md](dictionary.md))                                               |
 | `.extensionCommand`    | `ExtensionCommandScreen`    | `ExtensionCommandView` (see [extensions.md](extensions.md))                                              |
 
-**Tab rings the three surfaces a reader opens directly: launcher → AI chat → clipboard → launcher**,
+**Tab flips between the launcher and the clipboard**,
 unless the screen claims it through `tab(at:backwards:)` (native editors and extension forms walk
 their own fields), or the selected row declares arguments, in which case it walks those fields first (see
-below); every other mode stays off the ring, and is reached by a command or a global hotkey, with
-Uninstall only from a launcher app's Actions menu, scoped to that app. Chat is skipped whole when
-`aiEnabled` is off, which leaves the launcher ↔ clipboard flip the ring replaced.
+below); every other mode stays off the ring, and is reached by a command or a global hotkey.
+With the clipboard off, Tab on the launcher does nothing.
 
 ### Navigation
 
@@ -132,7 +122,7 @@ that returning looks like never having left) and offers four motions over it:
 | Motion                     | Meaning                                                                    |
 | -------------------------- | -------------------------------------------------------------------------- |
 | `prepare(mode:)`           | become the root: open fresh, drop the stack                                |
-| `replace(mode:)`           | swap the screen, keep what it was opened over (a new chat, not a new root) |
+| `replace(mode:)`           | swap the screen, keep what it was opened over, not a new root           |
 | `push(mode:)`              | open over the current screen; replace a transient native editor instead    |
 | `pushCarryingQuery(mode:)` | the same step, with the query and row kept: Tab's hop into the ring        |
 | `pop()`                    | restore the screen underneath; `false` when this one is the root           |
@@ -171,21 +161,11 @@ pops, a root one closes), so `backHelp` says which, rather than promising a step
 a close. It lights to `textPrimary` under the pointer over `Theme.Duration.hover`, and
 `HeaderBackButton` keeps that hover state to itself so the header around it never re-renders.
 
-The launcher advertises the first hop in the header: `Quick AI` beside a ⇥ key cap.
-It is drawn only when Tab really would open Quick AI, a condition read
-back out of `PaletteTabAction` rather than restated, so a hint can never promise a destination the
-key does not go to: an argument field to walk takes Tab first, and the hint steps aside for it.
-
 `PaletteTabAction` decides where Tab goes _and_ what happens to the typed text. The clipboard hands
-the query over, since one search narrows either list. **From the launcher, Tab `.ask`s**: Quick AI opens
-fresh with the typed text already sent, so one key turns a search into a question. Leaving chat is
-still a `.freshScreen`: that field holds a half-written message rather than a query, and a draft
-dropped into a filter matches nothing. `.ask` is its own case rather than a `carryQuery(.ai)` because
-the text is submitted, not seeded, and the hint reads the case back out (`== .ask`) instead of
-restating the rule.
+the query over, since one search narrows either list.
 
-**A ring hop is a step, so Escape walks back out the way Tab came in**: launcher → chat → clipboard
-takes two presses to unwind, and the back chevron's tooltip stops promising a step it cannot take.
+**A ring hop is a step, so Escape walks back out the way Tab came in**: launcher → clipboard
+takes one press to unwind, and the back chevron's tooltip stops promising a step it cannot take.
 The launcher is the ring's root, so the hop that closes the ring resets the stack instead of stacking
 a third screen; ringing round forever therefore never grows the stack past two.
 
@@ -237,8 +217,7 @@ later requests wait a turn for the show's navigation to settle. A custom command
 its own, so it also sets `argumentEntryID`, which lists that row alone in root search while the query
 is its name. Both are set **after** `showPalette`, since `prepare` clears them.
 
-With an empty query, the optional [widget row](widgets.md) precedes the
-[meeting join card](calendar.md). A typed query can instead lead with a
+With an empty query, the optional [widget row](widgets.md) leads. A typed query can instead lead with a
 [calculator](calculator.md) or color card. The first ordinary row keeps the scroll origin in view.
 
 ## The compact bar
@@ -249,8 +228,8 @@ button per configured `AppSettings.compactBarCommands` entry whose feature
 `AppIndex.isCommandEnabled` reports on. General settings shows **Compact Shortcuts** only
 when Compact is selected: an ordered list of zero to four unique commands, with add, replace,
 remove and move controls. The default is Clipboard History and Emoji & Symbols, both on for a new
-install, then Search Files and Search Quicklinks; Search Snippets, Show Notes, My Schedule and Quick
-AI are also available. Disabled features retain their configured positions but disappear from the
+install, then Search Files and Search Quicklinks; Search Snippets and Show Notes
+are also available. Disabled features retain their configured positions but disappear from the
 bar until re-enabled; Settings still offers them, under **Off** in both menus and marked Off in the
 list, so a slot can be ready before its feature is.
 The ordered command identifiers persist in preferences, backups and `appearance.compactBarCommands`

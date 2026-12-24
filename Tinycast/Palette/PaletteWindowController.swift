@@ -22,8 +22,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private var drag: DragSession?
     private let dropGuides = PaletteDropGuideController()
     let quickLook = PaletteQuickLookController()
-    /// ⌘V: `Edit ▸ Paste` claims it before `sendEvent` whenever the board also carries text.
-    private var pasteMonitor: Any?
     /// ⌘esc: the window server claims it, so no keystroke is left for the responder chain to see.
     private lazy var commandEscapeTap = CommandEscapeTap { [weak self] in
         guard let self, self.panel?.isKeyWindow == true else { return }
@@ -83,8 +81,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             panel.contentView?.layoutSubtreeIfNeeded()
             core.inputSourceSwitcher.beginSession(
                 preferredInputSourceID: core.settings.autoSwitchInputSourceID)
-            // Events go stale while the palette is closed, and the countdown only ticks while up.
-            core.calendarCoordinator.paletteDidShow()
             core.palette.noteVisible(true)
             core.clipboardStore.setTextSearchActive(true)
             // Non-activating, so summoning never raises our own aux windows behind it.
@@ -96,11 +92,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 panel.makeKeyAndOrderFront(nil)
             }
         }
-    }
-
-    // Isolated so teardown may touch the main-actor monitor; the block is already weak.
-    isolated deinit {
-        if let pasteMonitor { NSEvent.removeMonitor(pasteMonitor) }
     }
 
     /// The character a bare-⌘ chord names, through the ASCII layout so an IME cannot move it.
@@ -125,26 +116,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// A local monitor sees the key before menu dispatch; returning nil swallows it.
-    private func installPasteMonitor() {
-        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.panel?.isKeyWindow == true,
-                Self.commandCharacter(from: event) == "v"
-            else { return event }
-            return self.attachPastedFile() ? nil : event
-        }
-    }
-
-    /// Read once here: ⌘V is a keystroke path, and both routes want the same answer.
-    private func attachPastedFile() -> Bool {
-        let files = PasteboardFiles.urls(on: .general)
-        switch core.palette.mode {
-        case .ai: return core.quickAICoordinator.attachPastedFile(files: files)
-        case .launcher: return core.quickAICoordinator.attachPastedFileFromLauncher(files: files)
-        default: return false
-        }
-    }
-
     func hide(restoreFocus: Bool) {
         previousTarget = nil
         NotesPanel.refusesInheritedKey = previousOwnWindow?.isVisible != true
@@ -152,7 +123,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         NotesPanel.refusesInheritedKey = false
         commandEscapeTap.disable()
         core.inputSourceSwitcher.endSession()
-        core.calendarCoordinator.paletteDidHide()
         core.roomCoordinator.paletteDidHide()
         quickLook.close()
         core.palette.noteVisible(false)
@@ -400,23 +370,15 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 core.extensionCoordinator.exitExtensionScreen()
                 return true
             }
-            if core.palette.mode == .ai, core.quickAICoordinator.removeLastAttachment() {
-                return true
-            }
             if core.palette.pop() { return true }
             guard core.palette.mode != .launcher else { return false }
             core.palette.prepare(mode: .launcher)
             return true
         }
-        installPasteMonitor()
         panel.onEscape = { [weak self] in
             guard let self else { return false }
             if core.palette.mode == .customCommandEditor, !core.palette.isComposing {
                 core.customCommandCoordinator.cancelCustomCommandEditing()
-                return true
-            }
-            if core.palette.mode == .eventEditor, !core.palette.isComposing {
-                core.calendarCoordinator.cancelEventEditing()
                 return true
             }
             if core.palette.mode == .quicklinkEditor, !core.palette.isComposing {
@@ -442,8 +404,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                     core.quicklinkCoordinator.saveQuicklink()
                 case .snippetEditor:
                     core.snippetCoordinator.requestSnippetSave()
-                case .eventEditor:
-                    core.calendarCoordinator.saveEvent()
                 case .customCommandEditor:
                     core.customCommandCoordinator.saveCustomCommand()
                 default: break

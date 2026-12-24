@@ -227,10 +227,6 @@ extension View {
         modifier(SettingsEditorTextField())
     }
 
-    func settingsEditorTextArea(height: CGFloat) -> some View {
-        modifier(SettingsEditorTextArea(height: height))
-    }
-
     /// `controlsOnGlass: false` draws the glass behind, so a control keeps its accent colour.
     func settingsEditorPanelSurface(controlsOnGlass: Bool = true) -> some View {
         modifier(SettingsEditorPanelSurface(controlsOnGlass: controlsOnGlass))
@@ -255,52 +251,12 @@ struct SettingsEditorHeader: View {
     }
 }
 
-struct SettingsEditorField<Content: View>: View {
-    let title: LocalizedStringResource
-    var labelFont: Font?
-    @ViewBuilder var content: Content
-
-    init(
-        _ title: LocalizedStringResource, labelFont: Font? = nil,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        self.labelFont = labelFont
-        self.content = content()
-    }
-
-    var body: some View {
-        LabeledContent {
-            content
-                .labelsHidden()
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        } label: {
-            Text(title).font(labelFont)
-        }
-    }
-}
-
 private struct SettingsEditorTextField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
             .padding(.horizontal, Theme.Spacing.lg)
             .frame(height: Theme.Size.dialogButtonHeight)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-                    .fill(Theme.Colors.controlSurface))
-    }
-}
-
-private struct SettingsEditorTextArea: ViewModifier {
-    let height: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            .scrollContentBackground(.hidden)
-            .padding(Theme.Spacing.sm)
-            .frame(height: height)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
                     .fill(Theme.Colors.controlSurface))

@@ -157,25 +157,6 @@ struct NotesEditorTests {
         #expect(!editor.undo.canRedo)
     }
 
-    @Test func quickActionsReplaceOnlyTheOriginalSelectionAndSource() throws {
-        let source = "The cat are here."
-        let editor = try EditorFixture(source: source, id: "Action.md")
-        let range = try editor.select("cat are")
-        #expect(editor.text.injectableSelection == "cat are")
-        #expect(editor.text.replaceUnchangedSelection(with: "cats are", source: source, range: range))
-        #expect(editor.text.string == "The cats are here.")
-        #expect(editor.changes.sources.last == editor.text.string)
-        editor.undo.undo()
-        #expect(editor.text.string == source)
-
-        editor.text.setSelectedRange(NSRange(location: 0, length: 3))
-        #expect(!editor.text.replaceUnchangedSelection(with: "wrong", source: source, range: range))
-
-        editor.text.insertText("!", replacementRange: NSRange(location: 0, length: 0))
-        editor.text.setSelectedRange(range)
-        #expect(!editor.text.replaceUnchangedSelection(with: "wrong", source: source, range: range))
-    }
-
     @Test func characterCountFollowsTextStorageAndIdentifiesTheCurrentNote() throws {
         let editor = try EditorFixture(source: "First", id: "First.md")
         #expect(editor.changes.counts.last?.count == 5)
