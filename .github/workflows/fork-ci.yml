@@ -38,7 +38,8 @@ jobs:
   install:
     name: Installer
     if: github.repository == 'Yarden-zamir/biggercast'
-    runs-on: xcode-27
+    # Needs no Xcode, so it stays off the scarce xcode-27 runners.
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
