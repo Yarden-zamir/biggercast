@@ -2,7 +2,7 @@
 # Installs or updates the fork's Tinycast, keeping the replaced app for --rollback. See docs/fork.md.
 set -euo pipefail
 
-REPO="Yarden-zamir/tinycast"
+REPO="Yarden-zamir/biggercast"
 BUNDLE_ID="${TINYCAST_FORK_BUNDLE_ID:-com.abueammar.tinycast}"
 APP_NAME="Tinycast.app"
 CERT_URL="https://raw.githubusercontent.com/$REPO/main/Scripts/fork/signing-cert.sha256"

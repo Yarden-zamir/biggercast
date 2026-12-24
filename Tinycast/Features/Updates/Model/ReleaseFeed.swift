@@ -12,7 +12,7 @@ struct AvailableRelease: Codable, Hashable, Sendable {
 /// Nothing throws: an unusable body means nothing to install, and the pump retries.
 enum ReleaseFeed {
     // Fork: its releases install through Scripts/fork/install.sh, so the feed offers nothing.
-    static let repository = "Yarden-zamir/tinycast"
+    static let repository = "Yarden-zamir/biggercast"
 
     static let upstreamRepository = "abue-ammar/tinycast"
 

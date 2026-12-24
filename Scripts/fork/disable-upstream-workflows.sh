@@ -2,7 +2,7 @@
 # Disables every active workflow in the fork except fork-*.yml, so upstream jobs never run here.
 set -euo pipefail
 
-FORK="Yarden-zamir/tinycast"
+FORK="Yarden-zamir/biggercast"
 status=0
 while IFS=$'\t' read -r id path; do
     case "$path" in
