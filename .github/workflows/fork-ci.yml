@@ -6,14 +6,22 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # kitshn starts it with these inputs when no Mac of ours can run Scripts/fork/mac-checks.sh.
   workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to check, merged with main
+        type: string
+      pr:
+        description: Its pull request
+        type: string
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  group: fork-ci-${{ github.event.pull_request.number || inputs.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,10 +64,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.sha }}
           # The migration check reads history and tags; blobs it never needs.
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+
+      - name: Merge main into the commit kitshn asked for
+        if: inputs.sha
+        run: git -c user.name=checks -c user.email=checks@localhost merge --no-edit origin/main
 
       - name: Fetch upstream tags
         run: git fetch --quiet --tags https://github.com/abue-ammar/tinycast.git
