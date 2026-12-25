@@ -70,7 +70,7 @@ final class SettingsSyncSource: SyncSource {
 
     static func setupFeatures(for key: SettingsFileKey, value: SettingsFileJSON) -> [SetupFeature] {
         func isModifier(_ shortcut: SettingsFileJSON?) -> Bool {
-            shortcut?.string.flatMap(HotKeySpelling.modifierBinding(from:)) != nil
+            shortcut?.string.map(HotKeySpelling.usesModifierOnlyPress(in:)) == true
         }
 
         let feature: SetupFeature

@@ -25,30 +25,89 @@ struct HotKeySpelling: Sendable {
     }
 
     func text(for binding: HotKeyBinding) -> String {
-        switch binding {
+        binding.triggers.map(text(for:)).joined(separator: Self.triggerSeparator)
+    }
+
+    private func text(for trigger: HotKeyTrigger) -> String {
+        let press = text(for: trigger.press)
+        return trigger.apps.isEmpty
+            ? press : press + Self.appSeparator + trigger.apps.sorted().joined(separator: ", ")
+    }
+
+    private func text(for press: HotKeyPress) -> String {
+        switch press {
         case .combo(let shortcut): text(for: shortcut)
         case .doubleTap(let modifier): "double-tap " + Self.name(of: modifier)
         case .modifier(let key): Self.name(of: key)
         case .doubleModifier(let key): "double-tap " + Self.name(of: key)
         case .globe: "globe"
         case .doubleGlobe: "double-tap globe"
+        case .gesture(let gesture): text(for: gesture)
         }
+    }
+
+    private func text(for gesture: KeyGesture) -> String {
+        let key =
+            switch gesture.key {
+            case .combo(let shortcut): text(for: shortcut)
+            case .modifier(let key): Self.name(of: key)
+            }
+        return (gesture.style.holds ? Self.holdPrefix : "")
+            + (gesture.style.taps == 2 ? Self.doubleTapPrefix : "") + key
+            + (gesture.style.taps > 2 ? Self.countPrefix + String(gesture.style.taps) : "")
     }
 
     /// Nil for anything the recorder would refuse, so the file can't bind what the app can't.
     func binding(from text: String) -> HotKeyBinding? {
-        let spelled = text.trimmingCharacters(in: .whitespaces).lowercased()
-        return Self.modifierBinding(from: spelled) ?? shortcut(from: spelled).map(HotKeyBinding.combo)
+        let spelled = text.components(separatedBy: Self.triggerSeparator)
+        let triggers = spelled.compactMap(trigger(from:))
+        return triggers.count == spelled.count ? HotKeyBinding(triggers) : nil
     }
 
-    static func modifierBinding(from spelled: String) -> HotKeyBinding? {
+    /// Needs no keyboard layout: a modifier-only press is spelled the same on every Mac.
+    static func usesModifierOnlyPress(in text: String) -> Bool {
+        let spelling = HotKeySpelling(characters: [:], hyperModifiers: nil)
+        return text.components(separatedBy: triggerSeparator).compactMap(spelling.trigger(from:))
+            .contains(where: \.press.usesModifierTapMonitor)
+    }
+
+    private func trigger(from text: String) -> HotKeyTrigger? {
+        let parts = text.components(separatedBy: Self.appSeparator)
+        guard parts.count <= 2, let press = press(from: parts[0]) else { return nil }
+        guard parts.count == 2 else { return HotKeyTrigger(press: press) }
+        let apps = parts[1].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard !apps.isEmpty, !apps.contains(where: \.isEmpty) else { return nil }
+        return HotKeyTrigger(press: press, apps: Set(apps))
+    }
+
+    private func press(from text: String) -> HotKeyPress? {
+        var spelled = text.trimmingCharacters(in: .whitespaces).lowercased()
+        if let press = Self.modifierPress(from: spelled) { return press }
+        var taps = 1
+        let holds = spelled.hasPrefix(Self.holdPrefix)
+        if holds { spelled.removeFirst(Self.holdPrefix.count) }
+        if spelled.hasPrefix(Self.doubleTapPrefix) {
+            spelled.removeFirst(Self.doubleTapPrefix.count)
+            taps = 2
+        } else if let range = spelled.range(of: Self.countPrefix, options: .backwards),
+            let count = Int(spelled[range.upperBound...])
+        {
+            guard (2...PressStyle.maxTaps).contains(count) else { return nil }
+            spelled.removeSubrange(range.lowerBound...)
+            taps = count
+        }
+        let key = Self.modifierPress(from: spelled) ?? shortcut(from: spelled).map(HotKeyPress.combo)
+        return key?.styled(PressStyle(taps: taps, holds: holds))
+    }
+
+    static func modifierPress(from spelled: String) -> HotKeyPress? {
         if spelled == "globe" { return .globe }
-        if let key = Self.modifierKey(named: spelled) { return key.singleBinding }
+        if let key = Self.modifierKey(named: spelled) { return key.singlePress }
         if spelled.hasPrefix(Self.doubleTapPrefix) {
             let modifier = String(spelled.dropFirst(Self.doubleTapPrefix.count))
             if modifier == "globe" { return .doubleGlobe }
-            if let key = Self.modifierKey(named: modifier) { return key.doubleBinding }
-            return Self.doubleTapModifier(named: modifier).map(HotKeyBinding.doubleTap)
+            if let key = Self.modifierKey(named: modifier) { return key.doublePress }
+            return Self.doubleTapModifier(named: modifier).map(HotKeyPress.doubleTap)
         }
         return nil
     }
@@ -111,6 +170,11 @@ struct HotKeySpelling: Sendable {
 
     private static let hyperName = "hyper"
     private static let doubleTapPrefix = "double-tap "
+    private static let holdPrefix = "hold "
+    private static let countPrefix = " x"
+    /// Neither can be part of a key's name, so a file needs no quoting inside a shortcut.
+    private static let triggerSeparator = " or "
+    private static let appSeparator = " in "
     private static let rawKeyPrefix = "key-"
     private static let keyCodes = 0..<128
 

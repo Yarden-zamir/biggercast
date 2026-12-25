@@ -11,6 +11,36 @@ Tinycast pauses its mappings during recording so that pressing an already mapped
 records the original. Escape, clicking away or closing Settings ends capture. Tinycast
 restores the mappings even if the Settings process disconnects.
 
+## Tap or hold
+
+A remap can send a second key while its key is held: Caps Lock can tap Escape and hold Left Control.
+Open the menu of the key a remap sends, choose **Add Hold Key** and pick the key. **None** in that
+field's menu makes it a plain remap again. In settings.json it is an optional `"hold"`:
+`{"from": "capsLock", "to": "escape", "hold": "leftControl", "keyboards": "all"}`.
+
+| What you do                                         | What is sent                                    |
+| --------------------------------------------------- | ----------------------------------------------- |
+| Release within 200 ms, nothing else pressed         | The tap key                                     |
+| Keep it down longer                                 | The hold key, down until you release            |
+| Click while it is down                              | The hold key at once                            |
+| Press another key, source is not a typing key       | The hold key at once                            |
+| Press and release another key inside a typing key   | The hold key, then that key                     |
+| Release a typing key before the key pressed after it | The tap key, then the waiting keys in order  |
+| Tap, then press again within 200 ms and hold        | The tap key goes down and repeats               |
+
+Typing keys are letters, digits, punctuation and Space. Keys pressed after one wait until it is
+decided, so fast rolling typing never becomes a chord. Scrolling decides nothing, because a trackpad
+keeps scrolling after your fingers lift. A held modifier also applies to clicks, drags and scrolling.
+Any other held key goes down once and up once.
+
+Holding needs the Accessibility grant. Without it, inside a password field (Secure Input), and while
+the Mac is asleep or locked, the key sends only its tap key. A Shift key that taps something else
+therefore cannot type capitals in a password field.
+
+Each tap-or-hold key borrows one key from F13 to F20. While it does, pressing that function key on
+any keyboard acts like the tap-or-hold key. Print Screen, Scroll Lock and Pause on a PC keyboard count
+as F13, F14 and F15.
+
 ## Invariants
 
 - **`KeyRemapPlan` is the only thing that decides what a keyboard gets.** It resolves the list into
@@ -38,6 +68,28 @@ restores the mappings even if the Settings process disconnects.
 - **Karabiner's virtual keyboard is in neither class.** It carries keys Karabiner has already
   remapped. Karabiner seizes the keyboards it manages, so a remap on them never reaches an app.
   Settings says so while the virtual keyboard is present and the list has a remap.
+- **A carrier is mapped only while a live tap turns it into a key.** HID mappings cannot tell a tap from
+  a hold, so `KeyRemapPlan` maps the source to a carrier and `TapOrHoldTap` replaces it.
+  `KeyRemapManager.apply()` starts the tap before it maps a carrier and stops it after the last is
+  gone. When `TapOrHoldController` reports a blocker, `sendingTapsOnly()` maps the source straight to
+  its tap key. A one-second check notices a tap macOS removed.
+- **A carrier is unused on every keyboard.** The tap sees key codes, not keyboards. A carrier is never a
+  remap's source, tap or hold key, a key a Tinycast shortcut uses, or F18 while Caps Lock is the Hyper
+  Key. Only F13 to F20 qualify: in Apple's IOHIDFamily table, F21 to F24 have no key code, and Print
+  Screen shares F13's. F20 goes first, and F15 and F14 last because macOS can use them for brightness.
+  Two remaps share a carrier only when source, tap and hold are all equal.
+- **Output keeps the order of input.** A timer or the main actor has no proxy, so it posts at the entry
+  and the event passes this tap again. While one is on its way, `TapOrHoldTap` sends everything after it
+  the same way; otherwise a release would overtake its press and leave a modifier down.
+  Clicks still pass directly. A lone-modifier shortcut or a Hyper quick press in those few
+  milliseconds can be missed, but none runs by mistake.
+- **`TapOrHoldEngine` decides and holds the only record of what is down.** Pause, Secure Input, a
+  settings change, a disabled tap and quit all go through `reset()`, which releases it. A second press
+  without a release also ends the first. Posts happen under the tap's lock, so a release never
+  overtakes its press.
+- **Posted events carry the tap's own tag, not the Hyper Key's.** `TapOrHoldTap` skips them, while the
+  Hyper Key, F-key passthrough and snippets treat them as typed keys. With Hyper's tag, holding Hyper
+  and pressing a tap-or-hold key would lose the chord. Keys another process posts pass unchanged.
 - **The switch is a capability; the list is not.** `keyRemappingEnabled` stays out of backups and
   settings.json, so an import never starts rewriting keys. The list travels in both, as
   `keyRemaps` and `hyperKey.keyRemaps`, and stays off iCloud Sync because keyboards differ per Mac.
@@ -81,7 +133,8 @@ devices, so a keyboard that reports different identifiers on another Mac needs n
 ## Recovery
 
 - Turn **Remap keys** off, or quit Tinycast. Both restore every key Tinycast changed.
-- After a crash, opening Tinycast again restores the keys from the journal.
+- After a crash, opening Tinycast again restores the keys from the journal. Until then, or until a
+  restart, a tap-or-hold key sends its carrier and does nothing. Settings warns when the key types text.
 - A restart clears every HID mapping on the Mac.
 - As a last resort, `hidutil property --set '{"UserKeyMapping":[]}'` clears every keyboard's
   mappings, including other tools' and the Hyper Key's.

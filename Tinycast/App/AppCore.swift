@@ -386,6 +386,7 @@ final class AppCore {
             // After `hotKeys.start`: Secure Input equivalents are built from the loaded bindings.
             hyperKey.onProblem = { [weak self] in self?.showMessage($0, tone: .danger) }
             keyRemaps.hyperKeySources = { [weak self] in self?.hyperKeySources ?? [] }
+            keyRemaps.shortcutKeyCodes = { [weak self] in self?.hotKeys.boundKeyCodes ?? [] }
             keyRemaps.healthTicker = healthTicker
             functionKeys.healthTicker = healthTicker
             hyperKey.onRemapChange = { [weak self] in self?.keyRemaps.hyperKeyChanged() }

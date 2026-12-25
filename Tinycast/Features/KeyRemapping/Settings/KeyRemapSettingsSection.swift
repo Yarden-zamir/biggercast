@@ -7,6 +7,7 @@ struct KeyRemapSettingsSection: View {
     @State private var adding = false
     @State private var source: RemapKey?
     @State private var destination: RemapKey?
+    @State private var hold: RemapKey?
     @State private var scope = KeyboardScope.all
 
     /// The main app writes the mappings, so it alone can say where they landed.
@@ -25,6 +26,11 @@ struct KeyRemapSettingsSection: View {
                 if report.needsInputMonitoring {
                     Button("Open Input Monitoring") { Permissions.openInputMonitoringSettings() }
                 }
+                if report.holdBlocker == .needsAccessibility {
+                    Button("Open “\(Permissions.appControlName)” settings") {
+                        Permissions.openAccessibilitySettings()
+                    }
+                }
             }
         } header: {
             SettingsSectionHeader(.keyRemappingKeys)
@@ -39,13 +45,15 @@ struct KeyRemapSettingsSection: View {
                 let value = binding(at: index, showing: remap)
                 KeyRemapRow(
                     source: value.source.optional(), destination: value.destination.optional(),
-                    scope: value.keyboards, note: note(for: index)
+                    hold: value.hold, scope: value.keyboards, note: note(for: index)
                 ) {
                     if settings.keyRemaps.indices.contains(index) { settings.keyRemaps.remove(at: index) }
                 }
             }
             if adding {
-                KeyRemapRow(source: $source, destination: $destination, scope: $scope, note: nil) {
+                KeyRemapRow(
+                    source: $source, destination: $destination, hold: $hold, scope: $scope, note: nil
+                ) {
                     adding = false
                 }
                 HStack {
@@ -54,7 +62,7 @@ struct KeyRemapSettingsSection: View {
                     Button("Add Remap") {
                         guard let source, let destination else { return }
                         settings.keyRemaps.append(
-                            KeyRemap(source: source, destination: destination, keyboards: scope))
+                            KeyRemap(source: source, destination: destination, hold: hold, keyboards: scope))
                         adding = false
                     }
                     .disabled(source == nil || destination == nil)
@@ -63,6 +71,7 @@ struct KeyRemapSettingsSection: View {
                 Button("Add Remap", systemImage: "plus") {
                     source = nil
                     destination = nil
+                    hold = nil
                     scope = .all
                     adding = true
                 }
@@ -70,9 +79,12 @@ struct KeyRemapSettingsSection: View {
         } header: {
             Text("Mappings")
         } footer: {
-            Text(
-                "Record the key you press, then the key it should send. Use the menu for keys you can’t press."
-            )
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text(
+                    "Record the key you press, then the key it should send. Use the menu for keys you can’t press."
+                )
+                Text("To send another key while held, choose Add Hold Key in the second menu.")
+            }
         }
         .onAppear { mainApp.send(.inspectKeyRemapping) }
     }
@@ -93,6 +105,11 @@ struct KeyRemapSettingsSection: View {
         switch report.issues[index] {
         case .reservedByHyperKey: return String(localized: "The Hyper Key uses this key.")
         case .duplicate: return String(localized: "An earlier remap already changes this key.")
+        case .noFreeCarrier:
+            return String(
+                localized:
+                    "Not applied. A hold needs a free key from F13 to F20, and your remaps and shortcuts use all."
+            )
         case nil: break
         }
         guard settings.keyRemappingEnabled, report.status == .active else { return nil }
@@ -100,9 +117,21 @@ struct KeyRemapSettingsSection: View {
             return String(
                 localized: "Another app now remaps this key on \(keyboards.formatted(.list(type: .and))).")
         }
+        let remap = settings.keyRemaps.indices.contains(index) ? settings.keyRemaps[index] : nil
+        if remap?.hold != nil {
+            switch report.holdBlocker {
+            case .needsAccessibility:
+                return String(
+                    localized:
+                        "Only the tap works. Allow Tinycast under “\(Permissions.appControlName)” in System Settings."
+                )
+            case .secureInput: return String(localized: "Secure Input is on, so only the tap works.")
+            case .paused, nil: break
+            }
+        }
         if report.unconfirmed.contains(index) { return String(localized: "Not applied") }
         if report.unverifiable.contains(index) { return String(localized: "Unable to verify") }
-        if settings.keyRemaps.indices.contains(index), settings.keyRemaps[index].isUnchanged { return nil }
+        if let remap, remap.isUnchanged, remap.hold == nil { return nil }
         guard let keyboards = report.keyboards[index], !keyboards.isEmpty else {
             return String(localized: "No matching keyboard is connected.")
         }
@@ -170,16 +199,39 @@ private extension Binding where Value == RemapKey {
 struct KeyRemapRow: View {
     @Binding var source: RemapKey?
     @Binding var destination: RemapKey?
+    @Binding var hold: RemapKey?
     @Binding var scope: KeyboardScope
     let note: String?
     let remove: () -> Void
 
+    @State private var addingHold = false
+
+    private enum Field {
+        case source, destination, hold
+
+        var label: String {
+            switch self {
+            case .source: String(localized: "From")
+            case .destination: String(localized: "To")
+            case .hold: String(localized: "While held")
+            }
+        }
+
+        func offers(_ key: RemapKey) -> Bool {
+            switch self {
+            case .source: true
+            case .destination: key.isDestination
+            case .hold: key.canBeHeld
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             HStack(spacing: Theme.Spacing.sm) {
-                field($source, isSource: true)
+                field($source, .source)
                 Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                field($destination, isSource: false)
+                field($destination, .destination)
                 Spacer(minLength: 0)
                 Picker("Keyboards", selection: $scope) {
                     Text("All keyboards").tag(KeyboardScope.all)
@@ -195,28 +247,56 @@ struct KeyRemapRow: View {
                 .help("Remove")
                 .accessibilityLabel("Remove")
             }
+            if hold != nil || addingHold {
+                HStack(spacing: Theme.Spacing.sm) {
+                    Text("While held").foregroundStyle(.secondary)
+                    field($hold, .hold)
+                }
+            }
+            if let source, let destination, let hold {
+                Text("Tap \(source.title) for \(destination.title). Hold it for \(hold.title).")
+                    .font(.caption).foregroundStyle(.secondary)
+                if source.isTypingKey {
+                    Text(
+                        "If Tinycast crashes, this key stops typing until Tinycast opens again or you restart the Mac."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.warning)
+                }
+            }
             if let note {
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }
         }
+        // Rows are keyed by position, so an open empty field must not move to the next remap.
+        .onChange(of: source) { addingHold = false }
     }
 
-    private func field(_ key: Binding<RemapKey?>, isSource: Bool) -> some View {
-        let label = isSource ? String(localized: "From") : String(localized: "To")
-        return HStack(spacing: Theme.Spacing.xxs) {
+    private func field(_ key: Binding<RemapKey?>, _ field: Field) -> some View {
+        HStack(spacing: Theme.Spacing.xxs) {
             ShortcutRecorder(physicalKey: key.wrappedValue) { recorded in
-                guard isSource || recorded.isDestination else { return false }
+                guard field.offers(recorded) else { return false }
                 key.wrappedValue = recorded
                 return true
             }
-            .accessibilityLabel(label)
+            .accessibilityLabel(field.label)
             .accessibilityValue(key.wrappedValue?.title ?? String(localized: "Record Hotkey"))
             Menu {
-                if !isSource, let source, source.isDestination {
-                    Button("Unchanged") { key.wrappedValue = source }
+                if field == .destination {
+                    if let source, source.isDestination {
+                        Button("Unchanged") { key.wrappedValue = source }
+                    }
+                    if hold == nil { Button("Add Hold Key") { addingHold = true } }
                     Divider()
                 }
-                ForEach(RemapKey.all.filter { isSource || $0.isDestination }) { item in
+                if field == .hold {
+                    Button("None") {
+                        key.wrappedValue = nil
+                        addingHold = false
+                    }
+                    Divider()
+                }
+                ForEach(RemapKey.all.filter(field.offers)) { item in
                     Button {
                         key.wrappedValue = item
                     } label: {
@@ -229,7 +309,7 @@ struct KeyRemapRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(label)
+            .accessibilityLabel(field.label)
         }
     }
 }

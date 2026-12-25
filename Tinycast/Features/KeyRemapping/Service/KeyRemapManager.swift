@@ -8,10 +8,15 @@ final class KeyRemapManager: HealthCheckable {
 
     /// The keys the Hyper Key uses or still has mapped; a remap never writes over them.
     @ObservationIgnored var hyperKeySources: () -> Set<UInt64> = { [] }
-    @ObservationIgnored weak var healthTicker: HealthTicker?
+    /// Key codes Tinycast's own shortcuts use, which no tap-or-hold key may borrow.
+    @ObservationIgnored var shortcutKeyCodes: () -> Set<Int> = { [] }
+    @ObservationIgnored weak var healthTicker: HealthTicker? {
+        didSet { tapOrHold.healthTicker = healthTicker }
+    }
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let tapOrHold = TapOrHoldController()
     @ObservationIgnored private let hardware = SharedHIDKeyboards()
     @ObservationIgnored private let instanceLock = RemapInstanceLock(
         url: .temporaryDirectory.appending(path: "com.tinycast.key-remap.lock"))
@@ -36,6 +41,7 @@ final class KeyRemapManager: HealthCheckable {
     }
 
     func start() {
+        tapOrHold.onAvailabilityChange = { [weak self] in self?.apply() }
         observeSettings()
         observeSession()
         apply()
@@ -61,7 +67,8 @@ final class KeyRemapManager: HealthCheckable {
         loadJournals()
         reserved = hyperKeySources()
         // Planned while off too, so a conflict shows before the switch writes anything.
-        plan = KeyRemapPlan(settings.keyRemaps, reserved: reserved)
+        let shortcuts = shortcutKeyCodes().compactMap { RemapKey.recorded($0)?.usage }
+        plan = KeyRemapPlan(settings.keyRemaps, reserved: reserved, shortcuts: Set(shortcuts))
         guard settings.keyRemappingEnabled, !plan.mappings.isEmpty else { return release(.off) }
         guard isSessionActive else { return release(.paused) }
         guard instanceLock.acquire() else {
@@ -71,15 +78,19 @@ final class KeyRemapManager: HealthCheckable {
             healthTicker?.subscribe(self)
             return publish(.blocked(appName: name))
         }
+        // The tap runs before a carrier is mapped and until the last is gone, so none arrives raw.
+        let carriers = plan.carriers
+        if !carriers.isEmpty, !tapOrHold.activate(carriers) { plan = plan.sendingTapsOnly() }
         // Every target is written; one that took its mapping keeps the feature active.
         let updates = plan.mappings.map { remapper(for: $0.key).apply($0.value) }
         clear(keeping: plan.mappings)
+        if carriers.isEmpty { tapOrHold.deactivate() }
         if updates.contains(.unconfirmed) {
             healthTicker?.subscribe(self)
         } else {
             healthTicker?.unsubscribe(self)
         }
-        publish(updates.contains { $0 != .failed } ? .active : .unavailable)
+        publish(updates.isEmpty || updates.contains { $0 != .failed } ? .active : .unavailable)
     }
 
     /// A blocked copy waits for the lock; an unconfirmed write gets one recheck, as Hyper's does.
@@ -134,6 +145,7 @@ final class KeyRemapManager: HealthCheckable {
 
     private func release(_ status: KeyRemapReport.Status = .off) {
         clear(keeping: [:])
+        tapOrHold.deactivate()
         instanceLock.release()
         healthTicker?.unsubscribe(self)
         publish(status)
@@ -144,6 +156,7 @@ final class KeyRemapManager: HealthCheckable {
     private func publish(_ status: KeyRemapReport.Status) {
         var report = KeyRemapReport(status: status, issues: plan.issues)
         if status == .active {
+            report.holdBlocker = tapOrHold.blocker
             let active = hardware.activeMappings()
             let keyboards = hardware.keyboards
             for (target, index) in plan.owners where plan.mappings[target] != nil {
@@ -183,6 +196,7 @@ final class KeyRemapManager: HealthCheckable {
         withObservationTracking {
             _ = settings.keyRemappingEnabled
             _ = settings.keyRemaps
+            if settings.keyRemaps.contains(where: { $0.hold != nil }) { _ = shortcutKeyCodes() }
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self, !self.isTerminating else { return }

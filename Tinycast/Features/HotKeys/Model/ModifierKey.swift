@@ -29,8 +29,8 @@ enum ModifierKey: String, CaseIterable, Codable, Sendable {
 
     var keycaps: [String] { (side.map { [$0] } ?? []) + [modifier?.glyph ?? Self.globeGlyph] }
 
-    var singleBinding: HotKeyBinding { self == .globe ? .globe : .modifier(self) }
-    var doubleBinding: HotKeyBinding { self == .globe ? .doubleGlobe : .doubleModifier(self) }
+    var singlePress: HotKeyPress { self == .globe ? .globe : .modifier(self) }
+    var doublePress: HotKeyPress { self == .globe ? .doubleGlobe : .doubleModifier(self) }
 
     // Device masks identify both keys even when their shared, generic modifier bit stays set.
     var deviceMask: UInt64 {

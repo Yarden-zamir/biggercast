@@ -97,7 +97,7 @@ private struct ShortcutNotice: View {
                 isWarning: true)
         case .rejected(let conflict):
             NoticeCard(
-                title: Text("\(Self.keys(conflict.binding)) is used by \(conflict.owner)"),
+                title: Text("\(Self.keys(HotKeyBinding(conflict.press))) is used by \(conflict.owner)"),
                 detail: Text("Press a different shortcut."), isWarning: true)
         }
     }

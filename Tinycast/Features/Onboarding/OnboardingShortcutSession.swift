@@ -46,7 +46,7 @@ final class OnboardingShortcutSession {
     }
 
     private var needsAccessibility: Bool {
-        hotKeys.modifierTapMonitor.needsAccessibility(for: binding)
+        hotKeys.modifierTapMonitor.needsAccessibility(for: binding.primary.press)
     }
 
     var heldCaps: [String] {

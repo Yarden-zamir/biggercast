@@ -6,10 +6,13 @@ struct ShortcutRecorder: View {
     private let action: HotKeyAction?
     private let physicalKey: RemapKey?
     private let accept: ((RemapKey) -> Bool)?
+    /// Which trigger of the action this field shows; nil shows the first and offers the rest.
+    private let index: Int?
     @State private var fieldID = UUID()
 
-    init(action: HotKeyAction, isQuiet: Bool = false) {
+    init(action: HotKeyAction, index: Int? = nil, isQuiet: Bool = false) {
         self.action = action
+        self.index = index
         self.isQuiet = isQuiet
         physicalKey = nil
         accept = nil
@@ -17,6 +20,7 @@ struct ShortcutRecorder: View {
 
     init(physicalKey: RemapKey?, accept: @escaping (RemapKey) -> Bool) {
         action = nil
+        index = nil
         self.physicalKey = physicalKey
         self.accept = accept
     }
@@ -27,9 +31,19 @@ struct ShortcutRecorder: View {
     @Environment(HotKeyManager.self) private var hotKeys
     @Environment(\.shortcutDeepLink) private var deepLink
     @State private var hovered = false
+    @State private var showsTriggers = false
+
+    private var triggers: [HotKeyTrigger] { action.flatMap { hotKeys.binding(for: $0) }?.triggers ?? [] }
+
+    private var trigger: HotKeyTrigger? {
+        let index = index ?? 0
+        return triggers.indices.contains(index) ? triggers[index] : nil
+    }
 
     private var isRecording: Bool {
-        if let action { return hotKeys.recordingAction == action }
+        if let action {
+            return !showsTriggers && hotKeys.recordingAction == action && hotKeys.recordingIndex == index ?? 0
+        }
         return hotKeys.physicalRecording == fieldID
     }
 
@@ -37,7 +51,7 @@ struct ShortcutRecorder: View {
         if isRecording {
             hotKeys.recordingAction = nil
         } else if let action {
-            hotKeys.recordingAction = action
+            hotKeys.startRecording(action, at: index ?? 0)
         } else if let accept {
             hotKeys.recordPhysical(fieldID, accept: accept)
         }
@@ -53,7 +67,7 @@ struct ShortcutRecorder: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.menu, style: .continuous)
         // The width is kept either way, so a column of recorders stays aligned as they fill in.
         let showsFill =
-            !isQuiet || isRecording || hovered || action.flatMap { hotKeys.binding(for: $0) } != nil
+            !isQuiet || isRecording || hovered || trigger != nil
         content
             .padding(.horizontal, Theme.Spacing.sm + 1)
             .frame(width: Theme.Size.shortcutRecorder, height: 24)
@@ -79,7 +93,13 @@ struct ShortcutRecorder: View {
                 if let old, hotKeys.recordingAction == old { hotKeys.recordingAction = nil }
             }
             .animation(.easeOut(duration: 0.12), value: hovered)
+            .settingsEditorPanel(isPresented: $showsTriggers) {
+                if let action { ShortcutTriggersPanel(action: action) }
+            }
             .contextMenu {
+                if action != nil, index == nil {
+                    Button("Edit Shortcuts…", systemImage: "keyboard") { showsTriggers = true }
+                }
                 if let action, let deepLink, let url = deepLink.url(action) {
                     Button("Copy Deeplink", systemImage: "link") { deepLink.copy(url) }
                 }
@@ -88,8 +108,8 @@ struct ShortcutRecorder: View {
 
     @ViewBuilder
     private var content: some View {
-        if let action, let binding = hotKeys.binding(for: action) {
-            boundLabel(binding, action: action)
+        if let action, let trigger {
+            boundLabel(trigger, action: action)
         } else if let physicalKey, !isRecording {
             caps([physicalKey.title], prefix: nil)
         } else {
@@ -120,10 +140,10 @@ struct ShortcutRecorder: View {
         }
     }
 
-    private func boundLabel(_ binding: HotKeyBinding, action: HotKeyAction) -> some View {
+    private func boundLabel(_ trigger: HotKeyTrigger, action: HotKeyAction) -> some View {
         HStack(spacing: Theme.Spacing.xs) {
             // A modifier-only binding is dead without the grant, so say so where the binding is.
-            if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
+            if hotKeys.modifierTapMonitor.needsAccessibility(for: trigger.press) {
                 Button {
                     Permissions.openAccessibilitySettings()
                 } label: {
@@ -134,20 +154,37 @@ struct ShortcutRecorder: View {
                 .accessibilityLabel("Open “\(Permissions.appControlName)” settings")
                 .help("Check “\(Permissions.appControlName)” for modifier-only shortcuts.")
             }
-            caps(binding.recorderKeycaps, prefix: binding.recorderPrefix)
+            caps(trigger.press.recorderKeycaps, prefix: trigger.press.recorderPrefix)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(binding.keycaps.joined(separator: " "))
+                .accessibilityLabel(trigger.press.keycaps.joined(separator: " "))
+            if index == nil, triggers.count > 1 {
+                Text(verbatim: "+\(triggers.count - 1)")
+                    .font(Theme.Typography.keyCap)
+                    .foregroundStyle(.tertiary)
+            }
         }
         .frame(maxWidth: .infinity)
         // Overlaid, not a row member, so it costs the caps no width.
         .overlay(alignment: .trailing) {
-            Button {
-                hotKeys.setBinding(nil, for: action)
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+            HStack(spacing: Theme.Spacing.xs) {
+                if index == nil {
+                    Button {
+                        showsTriggers = true
+                    } label: {
+                        Image(systemName: "ellipsis.circle.fill")
+                    }
+                    .help("Edit Shortcuts…")
+                    .accessibilityLabel("Edit Shortcuts…")
+                }
+                Button {
+                    hotKeys.setTrigger(nil, at: index ?? 0, for: action)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .accessibilityLabel("Remove")
             }
+            .font(.system(size: 11))
+            .foregroundStyle(.tertiary)
             .buttonStyle(.plain)
             .opacity(hovered ? 1 : 0)
             .allowsHitTesting(hovered)
