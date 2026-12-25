@@ -211,12 +211,12 @@ final class ModifierTapMonitor: HealthCheckable {
         modifierDetector.reset()
         let now = ProcessInfo.processInfo.systemUptime
         let flags = CGEventFlags(rawValue: installer.currentFlags())
+        globeDown = flags.contains(.maskSecondaryFn)
         // A modifier already down when listening starts must not look like a fresh press later.
-        _ = modifierDetector.handle(ModifierKey.held(in: flags.rawValue, globeDown: false), at: now)
+        _ = modifierDetector.handle(ModifierKey.held(in: flags.rawValue, globeDown: globeDown), at: now)
         _ = doubleTapDetector.handle(
-            .modifiers(Self.modifiers(in: flags), hasOtherModifiers: false), at: now)
+            .modifiers(Self.modifiers(in: flags), hasOtherModifiers: globeDown), at: now)
         cancelPresses(at: now)
-        globeDown = false
         ignoreKeyDowns()
         resetTimers()
     }

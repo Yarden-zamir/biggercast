@@ -41,7 +41,8 @@ struct TapOrHoldEngineTests {
             key(code, .autorepeat, "\(code)=", ms, [])
         }
 
-        mutating func pointer(_ kind: TapOrHoldEngine<String>.Kind, _ name: String, _ ms: Double) -> [String] {
+        mutating func pointer(_ kind: TapOrHoldEngine<String>.Kind, _ name: String, _ ms: Double) -> [String]
+        {
             show(engine.handle(.init(kind: kind, flags: 0, time: ms / 1000, event: name)))
         }
 
@@ -221,7 +222,8 @@ struct TapOrHoldEngineTests {
 
     @Test func aClickHoldsAndCarriesTheModifierThroughTheDrag() {
         for (code, down, flag) in [
-            (Self.caps, "leftControl+ [control]", "control"), (Self.space, "leftCommand+ [command]", "command")
+            (Self.caps, "leftControl+ [control]", "control"),
+            (Self.space, "leftCommand+ [command]", "command")
         ] {
             var rig = Rig()
             _ = rig.down(code, 0)

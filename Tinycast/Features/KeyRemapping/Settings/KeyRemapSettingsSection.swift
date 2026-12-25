@@ -257,9 +257,11 @@ struct KeyRemapRow: View {
                 Text("Tap \(source.title) for \(destination.title). Hold it for \(hold.title).")
                     .font(.caption).foregroundStyle(.secondary)
                 if source.isTypingKey {
-                    Text("If Tinycast crashes, this key stops typing until Tinycast opens again or you restart the Mac.")
-                        .font(.caption)
-                        .foregroundStyle(Theme.Colors.warning)
+                    Text(
+                        "If Tinycast crashes, this key stops typing until Tinycast opens again or you restart the Mac."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.warning)
                 }
             }
             if let note {

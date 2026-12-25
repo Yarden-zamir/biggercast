@@ -43,10 +43,12 @@ final class TapOrHoldTap: TapOrHoldTapping {
         /// Posted at the entry and not back at this tap yet; what follows must queue behind them.
         var inFlight = 0
         var lastPostAt: TimeInterval = 0
+        /// How late the last key got here. Its release is probably as late, so the timer waits too.
+        var lag: TimeInterval = 0
     }
 
     /// A posted event that has not come back by then never will, so order stops depending on it.
-    private static let maxFlight: TimeInterval = 0.1
+    private static let maxFlight: TimeInterval = 1
 
     private let state = Mutex(State())
     private let effects: Effects
@@ -126,6 +128,8 @@ final class TapOrHoldTap: TapOrHoldTapping {
         let passes = state.withLock { state in
             let now = uptime()
             if now - state.lastPostAt > Self.maxFlight { state.inFlight = 0 }
+            let time = Self.time(of: event, now: now)
+            state.lag = now - time
             // Straight on from here, a key would overtake what is still on its way to this tap.
             let isQueueing = state.inFlight > 0
             let proxy = isQueueing ? nil : proxy
@@ -133,7 +137,7 @@ final class TapOrHoldTap: TapOrHoldTapping {
             let kept = state.engine.isHoldingBackKeys ? event.copy() ?? event : event
             let outputs = state.engine.handle(
                 TapOrHoldEngine.Input(
-                    kind: kind, flags: event.flags.rawValue, time: Self.time(of: event, now: now), event: kept
+                    kind: kind, flags: event.flags.rawValue, time: time, event: kept
                 ))
             defer { scheduleTimer(state) }
             guard case .forward(let last, let flags) = outputs.last, last === event || last === kept,
@@ -152,7 +156,7 @@ final class TapOrHoldTap: TapOrHoldTapping {
     /// Turns an undecided press into a hold once its time is up.
     func timerFired() {
         state.withLock { state in
-            perform(state.engine.expire(at: uptime()), &state, proxy: nil)
+            perform(state.engine.expire(at: uptime() - state.lag), &state, proxy: nil)
             scheduleTimer(state)
         }
     }
@@ -240,7 +244,7 @@ final class TapOrHoldTap: TapOrHoldTapping {
 
     private func scheduleTimer(_ state: borrowing State) {
         guard let timer = state.timer else { return }
-        let delay = state.engine.deadline.map { $0 - uptime() } ?? Self.never
+        let delay = state.engine.deadline.map { $0 + state.lag - uptime() } ?? Self.never
         CFRunLoopTimerSetNextFireDate(timer, CFAbsoluteTimeGetCurrent() + delay)
     }
 

@@ -95,6 +95,15 @@ struct LoneModifierTests {
         #expect(keyboard.triggered.isEmpty)
     }
 
+    @Test func aGlobeHeldWhenListeningStartsMakesAChord() throws {
+        let globe = CGEventFlags.maskSecondaryFn.rawValue
+        let command = CGEventFlags.maskCommand.rawValue | ModifierKey.leftCommand.deviceMask
+        let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)], held: globe)
+        keyboard.send(.flagsChanged, keyCode: kVK_Command, flags: globe | command)
+        keyboard.send(.flagsChanged, keyCode: kVK_Command, flags: globe)
+        #expect(keyboard.triggered.isEmpty)
+    }
+
     /// A tap-or-hold key can keep a release back and post it again with its own tag.
     @Test func aReleaseThatWaitedDoesNotBreakTheNextPress() throws {
         let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)])

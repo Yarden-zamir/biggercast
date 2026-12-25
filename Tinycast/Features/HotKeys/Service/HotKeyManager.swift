@@ -328,7 +328,10 @@ final class HotKeyManager {
     }
 
     /// A refused combo must leave Carbon, which otherwise swallows the key in every other app.
-    func applyAllowance() { syncCombos() }
+    func applyAllowance() {
+        syncCombos()
+        syncModifierTaps()
+    }
 
     /// Rebuilt wholesale, like the modifier-tap map, so an equivalent cannot outlive its binding.
     private func syncSecureInputEquivalents() {
@@ -515,7 +518,7 @@ final class HotKeyManager {
     private func syncModifierTaps() {
         guard isActive else { return }
         modifierTaps = [:]
-        for action in candidateActions {
+        for action in candidateActions where allowsAction?(action) ?? true {
             for trigger in bindings[action]?.triggers ?? []
             where trigger.press.usesModifierTapMonitor && trigger.applies(in: frontmostApp)
                 && modifierTaps[trigger.press] == nil

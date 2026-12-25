@@ -234,6 +234,28 @@ struct HotKeyTriggerTests {
         #expect(commands == 0)
     }
 
+    @Test(arguments: [HotKeyPress.combo(key), .modifier(.rightOption)])
+    func aSwitchedOffDuplicateDoesNotBlockTheOther(_ press: HotKeyPress) throws {
+        let scratch = try ScratchDefaults("hotkey-off-duplicate")
+        let stored = String(decoding: try JSONEncoder().encode(HotKeyBinding(press)), as: UTF8.self)
+        for action in [HotKeyAction.togglePalette, .command(.searchEmoji)] {
+            scratch.defaults.set(stored, forKey: action.defaultsKey)
+        }
+        let monitor = ModifierTapMonitor(
+            installer: .init(create: { _, _, _ in nil }, enable: { _, _ in }, currentFlags: { 0 }))
+        let center = FakeHotKeyCenter()
+        let manager = HotKeyManager(
+            defaults: scratch.defaults, center: center, modifierTapMonitor: monitor)
+        HotKeyDispatchTests.loadWithNoAuthoredItems(manager)
+        manager.allowsAction = { $0 != .togglePalette }
+        var commands = 0
+        manager.onRunCommand = { _ in commands += 1 }
+        manager.activate()
+        for entry in center.entries.values { entry.tap() }
+        if press.usesModifierTapMonitor { monitor.onTrigger?(press) }
+        #expect(commands == 1)
+    }
+
     @Test func aDoublePressOfEitherSideHidesEveryLongerCount() {
         let triple = Self.press(.modifier(.leftCommand), 3)
         #expect(HotKeyPress.doubleTap(.command).conflicts(with: triple))

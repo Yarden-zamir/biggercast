@@ -53,6 +53,30 @@ struct TapOrHoldOrderTests {
         #expect(s.names == ["53 down", "53 up"])
     }
 
+    /// Both keys arrive 250 ms late, and the overdue timer gets its turn between them.
+    @Test func anOverdueTimerLeavesALatePressATap() throws {
+        let s = Server()
+        try s.key(kVK_F19, true, at: 999.75)
+        s.drain()
+        s.tap.timerFired()
+        s.now += 0.06
+        try s.key(kVK_F19, false, at: 999.81)
+        s.drain()
+        #expect(s.names == ["49 down", "49 up"])
+    }
+
+    @Test func aReleaseWaitsForItsPressThroughAStall() throws {
+        let s = Server()
+        try s.key(kVK_F20, true)
+        s.drain()
+        s.now += 0.2
+        try s.key(kVK_F20, false)
+        s.tap.timerFired()
+        s.now += 0.15
+        s.drain()
+        #expect(s.names == ["59 on", "59 off"])
+    }
+
     private final class Server: @unchecked Sendable {
         var now: TimeInterval = 1000
         var queue: [CGEvent] = []

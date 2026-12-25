@@ -81,6 +81,8 @@ as F13, F14 and F15.
 - **Output keeps the order of input.** A timer or the main actor has no proxy, so it posts at the entry
   and the event passes this tap again. While one is on its way, `TapOrHoldTap` sends everything after it
   the same way; otherwise a release would overtake its press and leave a modifier down.
+  Clicks still pass directly. A lone-modifier shortcut or a Hyper quick press in those few
+  milliseconds can be missed, but none runs by mistake.
 - **`TapOrHoldEngine` decides and holds the only record of what is down.** Pause, Secure Input, a
   settings change, a disabled tap and quit all go through `reset()`, which releases it. A second press
   without a release also ends the first. Posts happen under the tap's lock, so a release never
