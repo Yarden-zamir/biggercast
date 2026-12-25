@@ -82,10 +82,24 @@ If GitHub reports that a runner never acquired the job, no test ran. Check runne
 before investigating the suite. Once the job starts, compare the Test step duration with Xcode's
 `Testing started completed` elapsed time. The step also includes building the test host and bundle.
 
+### Checks on your own Mac
+
+GitHub's `xcode-27` runners can be busy for hours, so [kitshn](https://github.com/Yarden-zamir/kitshn)
+also checks a pull request on a personal Mac and reports it as `kitshn / build`. It runs
+`Scripts/fork/mac-checks.sh` in a checkout of the head commit. The script merges `main` in a clone of
+its own, then runs lint and the full suite, including the Vision tests that the hosted runner skips.
+It needs Xcode 27, `swiftlint` and `node`.
+
+Exit 75 means "not on this Mac": a tool is missing, the lid is closed on battery, or another test run
+is active. When every Mac says so or is offline, kitshn starts Fork CI with the inputs `sha` and `pr`.
+A failed check never falls back. Code from another fork never runs on a personal Mac; GitHub checks it.
+
+Tests run inside the Debug app, so hold `/tmp/tinycast-xcodebuild.lock` (`mkdir`) for a run by hand.
+
 ## Fork Release
 
 `.github/workflows/fork-release.yml` runs when Fork CI passes on a push to `main`, and skips a commit
-that changes only docs since the last release. It builds that exact commit and publishes
+that changes only docs, workflows or `Scripts/fork` since the last release. It builds that exact commit and publishes
 `fork-v<upstream version>-<run>.<attempt>-<commit>` with `Tinycast-<tag>.zip` and its `.sha256`. The
 app keeps upstream's bundle id. Its version is the newest upstream release tag in the tree, and its
 build number is 100000 plus the run number, above upstream's.
