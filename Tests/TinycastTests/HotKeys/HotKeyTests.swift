@@ -100,7 +100,7 @@ struct HotKeyTests {
             guard case .released(let key, let doubleTap, false) = detector.handle(keys, at: time) else {
                 return nil
             }
-            return doubleTap ? key.doubleBinding : key.singleBinding
+            return doubleTap ? HotKeyBinding(key.doublePress) : HotKeyBinding(key.singlePress)
         }
     }
 
@@ -207,13 +207,13 @@ struct HotKeyTests {
 
     @Test(arguments: ModifierKey.allCases)
     func sidedBindingsPersistWithoutLosingTheirSide(_ key: ModifierKey) throws {
-        #expect(try Self.roundTripped(key.singleBinding) == key.singleBinding)
-        #expect(try Self.roundTripped(key.doubleBinding) == key.doubleBinding)
+        #expect(try Self.roundTripped(HotKeyBinding(key.singlePress)) == HotKeyBinding(key.singlePress))
+        #expect(try Self.roundTripped(HotKeyBinding(key.doublePress)) == HotKeyBinding(key.doublePress))
     }
 
     @Test(arguments: ModifierKey.allCases)
     func sidedBindingsRoundTripInTheSettingsFile(_ key: ModifierKey) {
-        for binding in [key.singleBinding, key.doubleBinding] {
+        for binding in [HotKeyBinding(key.singlePress), HotKeyBinding(key.doublePress)] {
             #expect(Self.plain.binding(from: Self.plain.text(for: binding)) == binding)
         }
     }
@@ -267,7 +267,7 @@ struct HotKeyTests {
     }
 
     @Test func thePhysicalSideShowsInEveryShortcutDisplay() {
-        #expect(ModifierKey.leftCommand.singleBinding.keycaps == ["Left", "⌘"])
+        #expect(ModifierKey.leftCommand.singlePress.keycaps == ["Left", "⌘"])
     }
 
     @Test func differentSidesCanHoldSeparateActions() {
@@ -450,17 +450,17 @@ struct HotKeyTests {
         (.rightCommand, "R", "⌘")
     ])
     func aSidedKeyShowsACompactSideLabelAndOneCap(_ key: ModifierKey, _ prefix: String, _ glyph: String) {
-        #expect(key.singleBinding.recorderPrefix == prefix)
-        #expect(key.singleBinding.recorderKeycaps == [glyph])
-        #expect(key.doubleBinding.recorderPrefix == nil)
-        #expect(key.doubleBinding.keycaps == [glyph, glyph])
-        #expect(key.doubleBinding.recorderKeycaps == [glyph, glyph])
+        #expect(key.singlePress.recorderPrefix == prefix)
+        #expect(key.singlePress.recorderKeycaps == [glyph])
+        #expect(key.doublePress.recorderPrefix == nil)
+        #expect(key.doublePress.keycaps == [glyph, glyph])
+        #expect(key.doublePress.recorderKeycaps == [glyph, glyph])
     }
 
     @Test(arguments: [
-        HotKeyBinding.globe, .doubleGlobe, .doubleTap(.command), .combo(shortcut([.command, .shift]))
+        HotKeyPress.globe, .doubleGlobe, .doubleTap(.command), .combo(shortcut([.command, .shift]))
     ])
-    func anUnsidedBindingKeepsItsCapsWithoutALabel(_ binding: HotKeyBinding) {
+    func anUnsidedPressKeepsItsCapsWithoutALabel(_ binding: HotKeyPress) {
         #expect(binding.recorderPrefix == nil)
         #expect(binding.recorderKeycaps == binding.keycaps)
     }
@@ -515,8 +515,8 @@ struct HotKeyTests {
 
         let recorded = try #require(KeyShortcut(keyCode: kVK_ANSI_G, modifierFlags: hyper.flags))
         #expect(recorded == Self.shortcut(chord))
-        #expect(HotKeyBinding.combo(recorded).recorderKeycaps == ["✦", "G"])
-        #expect(HotKeyBinding.combo(recorded).recorderPrefix == nil)
+        #expect(HotKeyPress.combo(recorded).recorderKeycaps == ["✦", "G"])
+        #expect(HotKeyPress.combo(recorded).recorderPrefix == nil)
     }
 
     @Test(arguments: HyperPress.all, [0.05, 0.8])

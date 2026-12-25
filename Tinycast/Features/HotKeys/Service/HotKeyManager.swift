@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Owns every binding: persistence, registration with both engines, conflicts and dispatch.
 @MainActor
@@ -25,6 +25,8 @@ final class HotKeyManager {
 
     private struct Recording: Equatable {
         let action: HotKeyAction?
+        /// Which of the action's triggers is captured; one past the last adds a trigger.
+        var index = 0
         let mode: ShortcutCaptureSession.Mode
         var physicalID: UUID?
     }
@@ -33,6 +35,12 @@ final class HotKeyManager {
     var recordingAction: HotKeyAction? {
         get { recording?.action }
         set { recording = newValue.map { Recording(action: $0, mode: .field) } }
+    }
+
+    var recordingIndex: Int? { recording?.action == nil ? nil : recording?.index }
+
+    func startRecording(_ action: HotKeyAction, at index: Int) {
+        recording = Recording(action: action, index: index, mode: .field)
     }
 
     // Fork: physical capture uses the same exclusive session without inventing a launch action.
@@ -56,7 +64,8 @@ final class HotKeyManager {
             if recording?.physicalID == nil { acceptPhysical = nil }
             applyPause()
             if let recording {
-                capture.start(action: recording.action, mode: recording.mode, hotKeys: self)
+                capture.start(
+                    action: recording.action, index: recording.index, mode: recording.mode, hotKeys: self)
             } else {
                 capture.stop()
             }
@@ -80,20 +89,22 @@ final class HotKeyManager {
     private let center: any HotKeyRegistering
     /// False until `activate()`: a role that only edits bindings never registers one.
     private var isActive = false
-    private var modifierTaps: [HotKeyBinding: HotKeyAction] = [:]
+    private var modifierTaps: [HotKeyPress: HotKeyAction] = [:]
+    private var combos: [String: ComboRegistration] = [:]
+    /// Decides which triggers limited to some apps are live.
+    private var frontmostApp: String?
+    @ObservationIgnored private var frontmostObserver: NotificationToken?
     /// Include Shift for the chord whose combos also answer to ⌃+key; nil when none should.
     private var secureInputEquivalentsIncludeShift: Bool?
     private var secureInputEquivalentIDs: [String] = []
-    private var secureInputReplacedActions: [HotKeyAction] = []
-    private var secureInputPressedActions: [String: HotKeyAction] = [:]
+    private var secureInputReplacedIDs: [String] = []
+    private var secureInputPressed: [String: ComboRegistration] = [:]
     private var secureInputHint: KeyShortcut?
     private static let secureInputHintID = "secureInputHint"
     private var bindings: [HotKeyAction: HotKeyBinding] = [:]
     /// Part of `AppIndex`'s cache key: a bound entry leaves the launcher's Suggestions.
     private(set) var revision = 0
     @ObservationIgnored private var candidateActionsCache: [HotKeyAction]?
-    /// Bound combos left unregistered because `allowsAction` refuses them.
-    @ObservationIgnored private var suppressedActions: Set<HotKeyAction> = []
     // Reused: the startup load decodes once per candidate action.
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
@@ -136,11 +147,11 @@ final class HotKeyManager {
     func activate() {
         guard !isActive else { return }
         isActive = true
-        // `register` no-ops on an unbound item, so the fixed catalogs need no index of their own.
-        for action in candidateActions { register(action) }
+        observeFrontmostApp()
+        syncCombos()
 
-        modifierTapMonitor.onTrigger = { [weak self] binding in
-            guard let self, let action = modifierTaps[binding] else { return }
+        modifierTapMonitor.onTrigger = { [weak self] press in
+            guard let self, let action = modifierTaps[press] else { return }
             perform(action)
         }
         modifierTapMonitor.start()
@@ -213,7 +224,6 @@ final class HotKeyManager {
             storedBinding(for: $0) != bindings[$0]
         }
         guard !changed.isEmpty else { return }
-        clearSecureInputEquivalents()
         var touchesModifierTaps = false
         for action in changed {
             let binding = storedBinding(for: action)
@@ -222,12 +232,10 @@ final class HotKeyManager {
                 touchesModifierTaps || bindings[action]?.usesModifierTapMonitor == true
                 || binding?.usesModifierTapMonitor == true
             bindings[action] = binding
-            center.unregister(id: action.defaultsKey)
-            register(action)
         }
         revision &+= 1
+        syncCombos()
         if touchesModifierTaps { syncModifierTaps() }
-        if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
     }
 
     private func storedBinding(for action: HotKeyAction) -> HotKeyBinding? {
@@ -244,7 +252,6 @@ final class HotKeyManager {
             return
         }
         let previous = bindings[action]
-        clearSecureInputEquivalents()
         if let binding,
             let data = try? encoder.encode(binding),
             let json = String(data: data, encoding: .utf8)
@@ -256,9 +263,6 @@ final class HotKeyManager {
             defaults.removeObject(forKey: action.defaultsKey)
         }
         revision &+= 1
-        // Unregister unconditionally: the previous binding may have been a combo.
-        center.unregister(id: action.defaultsKey)
-        register(action)
 
         switch action {
         case .app(let bundleID):
@@ -289,7 +293,16 @@ final class HotKeyManager {
         if previous?.usesModifierTapMonitor == true || binding?.usesModifierTapMonitor == true {
             syncModifierTaps()
         }
-        if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
+        syncCombos()
+    }
+
+    /// Changes one trigger of an action: nil removes it, and one past the last adds it.
+    func setTrigger(_ trigger: HotKeyTrigger?, at index: Int, for action: HotKeyAction) {
+        let current = bindings[action]
+        setBinding(
+            current == nil
+                ? trigger.flatMap { HotKeyBinding([$0]) } : current?.replacing(at: index, with: trigger),
+            for: action)
     }
 
     // MARK: - Secure Input
@@ -311,78 +324,73 @@ final class HotKeyManager {
     }
 
     /// A refused combo must leave Carbon, which otherwise swallows the key in every other app.
-    func applyAllowance() {
-        var changed = false
-        for action in candidateActions where binding(for: action)?.shortcut != nil {
-            let allowed = allowsAction?(action) ?? true
-            guard allowed == suppressedActions.contains(action) else { continue }
-            changed = true
-            if allowed {
-                register(action)
-            } else {
-                center.unregister(id: action.defaultsKey)
-                suppressedActions.insert(action)
-            }
-        }
-        if changed, secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
-    }
+    func applyAllowance() { syncCombos() }
 
     /// Rebuilt wholesale, like the modifier-tap map, so an equivalent cannot outlive its binding.
     private func syncSecureInputEquivalents() {
         clearSecureInputEquivalents()
         guard isActive, let includesShift = secureInputEquivalentsIncludeShift else { return }
         let chord = KeyShortcut.hyperChord(includesShift: includesShift)
-        let actions = candidateActions
-        let originalActions = actions.reduce(into: [KeyShortcut: HotKeyAction]()) { result, action in
-            if let shortcut = binding(for: action)?.shortcut { result[shortcut] = action }
-        }
-        for action in actions where allowsAction?(action) ?? true {
-            guard let equivalent = binding(for: action)?.shortcut?.secureInputEquivalent(of: chord)
-            else { continue }
-            let original = originalActions[equivalent]
+        let originals = Dictionary(uniqueKeysWithValues: combos.values.map { ($0.plan.shortcut, $0) })
+        for combo in combos.values {
+            guard let equivalent = combo.plan.shortcut.secureInputEquivalent(of: chord) else { continue }
+            let original = originals[equivalent]
             if let original {
-                center.unregister(id: original.defaultsKey)
-                secureInputReplacedActions.append(original)
+                center.unregister(id: original.id)
+                secureInputReplacedIDs.append(original.id)
             }
-            let id = "secureInputEquivalent." + action.defaultsKey
-            var isPressed = false
+            let id = "secureInputEquivalent." + combo.id
             center.register(
                 id: id, shortcut: equivalent,
                 onKeyDown: { [weak self] flags in
                     guard let self else { return }
-                    if !isPressed {
-                        isPressed = true
-                        secureInputPressedActions[id] =
-                            ModifierKey.rightControl.isHeld(in: flags) ? action : original
-                    }
-                    if let selected = secureInputPressedActions[id] { perform(selected) }
+                    let pressed =
+                        secureInputPressed[id]
+                        ?? (ModifierKey.rightControl.isHeld(in: flags) ? combo : original)
+                    secureInputPressed[id] = pressed
+                    pressed?.press()
                 },
                 onKeyUp: { [weak self] in
-                    isPressed = false
-                    self?.secureInputPressedActions.removeValue(forKey: id)
+                    self?.secureInputPressed.removeValue(forKey: id)?.release()
                 })
             secureInputEquivalentIDs.append(id)
         }
     }
 
     private func clearSecureInputEquivalents() {
-        secureInputPressedActions.removeAll(keepingCapacity: true)
+        secureInputPressed.removeAll(keepingCapacity: true)
         secureInputEquivalentIDs.forEach { center.unregister(id: $0) }
         secureInputEquivalentIDs.removeAll(keepingCapacity: true)
-        secureInputReplacedActions.forEach(register)
-        secureInputReplacedActions.removeAll(keepingCapacity: true)
+        for id in secureInputReplacedIDs { if let combo = combos[id] { register(combo) } }
+        secureInputReplacedIDs.removeAll(keepingCapacity: true)
     }
 
     /// Include Shift redefines the chord, and a stored combo has the old one baked in.
     func retargetHyperBindings(includesShift: Bool) {
         for action in candidateActions {
-            guard let shortcut = bindings[action]?.shortcut else { continue }
-            let retargeted = shortcut.retargetingHyper(includesShift: includesShift)
-            guard retargeted != shortcut else { continue }
-            let binding = HotKeyBinding.combo(retargeted)
+            guard let current = bindings[action] else { continue }
+            let triggers = current.triggers.map { trigger in
+                var trigger = trigger
+                trigger.press = trigger.press.retargetingHyper(includesShift: includesShift)
+                return trigger
+            }
+            guard let binding = HotKeyBinding(triggers), binding != current else { continue }
             // Skip a collision rather than clobber it: the second registration would fail silently.
             guard conflictOwner(of: binding, excluding: action) == nil else { continue }
             setBinding(binding, for: action)
+        }
+    }
+
+    /// Also covers the action's own other triggers, which `conflictOwner(of:excluding:)` skips.
+    func conflictOwner(
+        of trigger: HotKeyTrigger, at index: Int, of action: HotKeyAction, includingExternal: Bool = false
+    ) -> String? {
+        let own = binding(for: action)?.triggers ?? []
+        if own.enumerated().contains(where: { $0.offset != index && $0.element.conflicts(with: trigger) }) {
+            return displayName(of: action)
+        }
+        return HotKeyBinding([trigger]).flatMap {
+            conflictOwner(of: $0, excluding: action, includingExternal: includingExternal)
         }
     }
 
@@ -395,7 +403,9 @@ final class HotKeyManager {
                 return displayName(of: candidate)
             }
         }
-        if includingExternal, let shortcut = binding.shortcut, center.isReservedOutsideApp(shortcut) {
+        if includingExternal,
+            binding.triggers.compactMap(\.press.shortcut).contains(where: center.isReservedOutsideApp)
+        {
             return String(localized: "macOS or another app")
         }
         return nil
@@ -452,18 +462,45 @@ final class HotKeyManager {
         }
     }
 
-    /// Hands a combo to Carbon; a modifier-only binding has no per-action registration.
-    private func register(_ action: HotKeyAction) {
-        guard isActive, let shortcut = binding(for: action)?.shortcut else { return }
-        guard allowsAction?(action) ?? true else {
-            suppressedActions.insert(action)
-            return
+    /// Converges Carbon on the bindings, the allowed actions and the app in front.
+    private func syncCombos() {
+        guard isActive else { return }
+        let wanted = comboPlans()
+        guard wanted != combos.mapValues(\.plan) else { return }
+        clearSecureInputEquivalents()
+        for (id, combo) in combos where wanted[id] != combo.plan {
+            center.unregister(id: id)
+            combos[id] = nil
         }
-        suppressedActions.remove(action)
+        for (id, plan) in wanted where combos[id] == nil {
+            let combo = ComboRegistration(id: id, plan: plan) { [weak self] in self?.perform($0) }
+            combos[id] = combo
+            register(combo)
+        }
+        if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
+    }
+
+    /// One plan per chord, named after the first trigger that uses it, since Carbon takes it once.
+    private func comboPlans() -> [String: ComboRegistration.Plan] {
+        var plans: [String: ComboRegistration.Plan] = [:]
+        var ids: [KeyShortcut: String] = [:]
+        for action in candidateActions {
+            guard let binding = bindings[action], allowsAction?(action) ?? true else { continue }
+            for (index, trigger) in binding.triggers.enumerated() where trigger.applies(in: frontmostApp) {
+                guard let shortcut = trigger.press.shortcut else { continue }
+                let id = ids[shortcut] ?? action.defaultsKey + (index == 0 ? "" : "#\(index)")
+                ids[shortcut] = id
+                plans[id, default: .init(shortcut: shortcut, actions: [:])]
+                    .actions[trigger.press.style] = action
+            }
+        }
+        return plans
+    }
+
+    private func register(_ combo: ComboRegistration) {
         center.register(
-            id: action.defaultsKey, shortcut: shortcut,
-            onKeyDown: { [weak self] _ in self?.perform(action) },
-            onKeyUp: nil)
+            id: combo.id, shortcut: combo.plan.shortcut, onKeyDown: { _ in combo.press() },
+            onKeyUp: combo.needsRelease ? { combo.release() } : nil)
     }
 
     /// Rebuilt wholesale, so the map can't drift from what is on disk.
@@ -471,10 +508,34 @@ final class HotKeyManager {
         guard isActive else { return }
         modifierTaps = [:]
         for action in candidateActions {
-            guard let binding = binding(for: action), binding.usesModifierTapMonitor else { continue }
-            modifierTaps[binding] = action
+            for trigger in bindings[action]?.triggers ?? []
+            where trigger.press.usesModifierTapMonitor && trigger.applies(in: frontmostApp) {
+                modifierTaps[trigger.press] = action
+            }
         }
         modifierTapMonitor.update(bound: Set(modifierTaps.keys))
+    }
+
+    private func observeFrontmostApp() {
+        let center = NSWorkspace.shared.notificationCenter
+        frontmostApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        frontmostObserver = NotificationToken(
+            center.addObserver(
+                forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let bundleID = app?.bundleIdentifier
+                MainActor.assumeIsolated { self?.frontmostAppChanged(to: bundleID) }
+            }, center: center)
+    }
+
+    /// Triggers limited to an app exist only while it is in front, so its keys work everywhere else.
+    func frontmostAppChanged(to bundleID: String?) {
+        guard bundleID != frontmostApp else { return }
+        frontmostApp = bundleID
+        guard bindings.values.contains(where: { $0.triggers.contains { !$0.apps.isEmpty } }) else { return }
+        syncCombos()
+        syncModifierTaps()
     }
 
     func perform(_ action: HotKeyAction) {
@@ -501,7 +562,7 @@ final class HotKeyManager {
     private func applyPause() {
         let paused = isRecording
         guard paused != center.isPaused else { return }
-        if paused { secureInputPressedActions.removeAll(keepingCapacity: true) }
+        if paused { secureInputPressed.removeAll(keepingCapacity: true) }
         center.isPaused = paused
         modifierTapMonitor.isPaused = paused
         if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }

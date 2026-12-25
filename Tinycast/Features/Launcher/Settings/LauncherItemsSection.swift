@@ -112,7 +112,7 @@ struct LauncherItemRow: View {
         else { return nil }
         if !isEnabled { return String(localized: "Shortcut saved while this feature is off.") }
         guard !visibility.isItemVisible(entry) else { return nil }
-        if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
+        if hotKeys.modifierTapMonitor.needsAccessibility(for: binding.primary.press) {
             return Permissions.appControlRequired
         }
         return String(localized: "Hidden from search · Shortcut still works")

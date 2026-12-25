@@ -26,8 +26,8 @@ struct LoneModifierTests {
         #expect(keyboard.triggered == [.modifier(.leftCommand)])
     }
 
-    @Test(arguments: [HotKeyBinding.doubleModifier(.leftCommand), .doubleTap(.command)])
-    func hiddenKeysBreakADoublePress(_ binding: HotKeyBinding) throws {
+    @Test(arguments: [HotKeyPress.doubleModifier(.leftCommand), .doubleTap(.command)])
+    func hiddenKeysBreakADoublePress(_ binding: HotKeyPress) throws {
         let keyboard = try ModifierKeyboard(bound: [binding])
         for _ in 0..<2 {
             keyboard.command(down: true)
@@ -37,8 +37,8 @@ struct LoneModifierTests {
         #expect(keyboard.triggered.isEmpty)
     }
 
-    @Test(arguments: [HotKeyBinding.doubleModifier(.leftCommand), .doubleTap(.command)])
-    func aCleanDoublePressFires(_ binding: HotKeyBinding) throws {
+    @Test(arguments: [HotKeyPress.doubleModifier(.leftCommand), .doubleTap(.command)])
+    func aCleanDoublePressFires(_ binding: HotKeyPress) throws {
         let keyboard = try ModifierKeyboard(bound: [binding])
         for _ in 0..<2 {
             keyboard.command(down: true)
@@ -71,12 +71,12 @@ struct LoneModifierTests {
 @MainActor
 private final class ModifierKeyboard {
     var keyDowns: UInt32 = 100
-    private(set) var triggered: [HotKeyBinding] = []
+    private(set) var triggered: [HotKeyPress] = []
     private var monitor: ModifierTapMonitor?
     private var callback: CGEventTapCallBack?
     private var userInfo: UnsafeMutableRawPointer?
 
-    init(bound: Set<HotKeyBinding>) throws {
+    init(bound: Set<HotKeyPress>) throws {
         var context = CFMachPortContext()
         let port = try #require(CFMachPortCreate(nil, { _, _, _, _ in }, &context, nil))
         let monitor = ModifierTapMonitor(

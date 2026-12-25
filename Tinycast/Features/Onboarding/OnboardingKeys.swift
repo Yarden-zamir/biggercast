@@ -48,7 +48,7 @@ struct OnboardingKeys: View {
 
         @MainActor
         init(binding: HotKeyBinding, held: [String], confirmed: Bool) {
-            let bindingCaps = binding.recorderKeycaps
+            let bindingCaps = binding.primary.press.recorderKeycaps
             let modifierCount = binding.shortcut == nil ? bindingCaps.count : bindingCaps.count - 1
             let modifierCaps = bindingCaps.prefix(modifierCount)
             guard held.isEmpty || held.allSatisfy(modifierCaps.contains) else {
@@ -60,7 +60,7 @@ struct OnboardingKeys: View {
                 return
             }
             caps = bindingCaps
-            prefix = binding.recorderPrefix
+            prefix = binding.primary.press.recorderPrefix
             pressed = bindingCaps.indices.map { index in
                 confirmed || (index < modifierCount && held.contains(bindingCaps[index]))
             }

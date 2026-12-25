@@ -56,12 +56,12 @@ final class ModifierTapMonitor: HealthCheckable {
     /// True while something is bound and the tap can't be created; the recorder surfaces it.
     private(set) var needsAccessibility = false
 
-    func needsAccessibility(for binding: HotKeyBinding) -> Bool {
-        binding.usesModifierTapMonitor && needsAccessibility
+    func needsAccessibility(for press: HotKeyPress) -> Bool {
+        press.usesModifierTapMonitor && needsAccessibility
     }
 
-    /// Fired on the tap's final release, so the key is up by the time the action runs.
-    @ObservationIgnored var onTrigger: ((HotKeyBinding) -> Void)?
+    /// Fired on the final release, so the key is up when the action runs; a hold fires while it is down.
+    @ObservationIgnored var onTrigger: ((HotKeyPress) -> Void)?
 
     /// Set while a recorder captures, so editing a binding can't trigger it.
     var isPaused = false {
@@ -72,11 +72,10 @@ final class ModifierTapMonitor: HealthCheckable {
     }
 
     private let installer: Installer
-    private var bound: Set<HotKeyBinding> = []
+    private var bound: Set<HotKeyPress> = []
     @ObservationIgnored private var doubleTapDetector = DoubleTapDetector()
     @ObservationIgnored private var modifierDetector = ModifierKeyDetector()
-    @ObservationIgnored private var pendingSingle: Task<Void, Never>?
-    @ObservationIgnored private var pendingBinding: HotKeyBinding?
+    @ObservationIgnored private var timers: [ModifierKey: PressTimer] = [:]
     private var globeDown = false
     @ObservationIgnored private var lastKeyDownCount: UInt32 = 0
     @ObservationIgnored private var tapPort: CFMachPort?
@@ -107,27 +106,45 @@ final class ModifierTapMonitor: HealthCheckable {
     }
 
     /// Modifier-only bindings currently assigned; an empty set tears the tap down entirely.
-    func update(bound: Set<HotKeyBinding>) {
+    func update(bound: Set<HotKeyPress>) {
         guard bound != self.bound else { return }
         self.bound = bound
         resetDetectors()
+        timers = Dictionary(uniqueKeysWithValues: ModifierKey.allCases.compactMap(timer(for:)))
         syncTapPresence()
     }
 
     // MARK: - Detection
+
+    private func timer(for key: ModifierKey) -> (ModifierKey, PressTimer)? {
+        var styles = Set(bound.filter { $0.gesture?.key == .modifier(key) }.map(\.style))
+        guard !styles.isEmpty else { return nil }
+        // The side-agnostic double press has its own detector; a single one still waits for it.
+        if key.modifier.map({ bound.contains(.doubleTap($0)) }) == true { styles.insert(.double) }
+        let timer = PressTimer(styles: styles, firesOnPress: false) { [weak self] style in
+            guard let self, !cancelAfterHiddenKeyDown(at: ProcessInfo.processInfo.systemUptime) else {
+                return
+            }
+            let press = HotKeyPress(KeyGesture(key: .modifier(key), style: style))
+            if bound.contains(press) { onTrigger?(press) }
+        }
+        return (key, timer)
+    }
 
     fileprivate func ignoreKeyDowns() {
         lastKeyDownCount = installer.keyDownCount()
     }
 
     /// macOS can take a key before the tap sees it, as inside Secure Input, but still counts it.
-    private func cancelAfterHiddenKeyDown(at now: TimeInterval) {
+    @discardableResult
+    private func cancelAfterHiddenKeyDown(at now: TimeInterval) -> Bool {
         let count = installer.keyDownCount()
-        guard count != lastKeyDownCount else { return }
+        guard count != lastKeyDownCount else { return false }
         lastKeyDownCount = count
         modifierDetector.cancel()
         _ = doubleTapDetector.handle(.otherInput, at: now)
-        cancelPendingSingle()
+        resetTimers()
+        return true
     }
 
     fileprivate func process(isFlagsChanged: Bool, flagsRaw: UInt64, keyCode: Int) {
@@ -147,57 +164,31 @@ final class ModifierTapMonitor: HealthCheckable {
             input = .modifiers(modifiers, hasOtherModifiers: Self.hasOtherModifiers(in: flags))
         } else {
             modifierDetector.cancel()
-            cancelPendingSingle()
+            resetTimers()
             input = .otherInput
         }
         guard let modifier = doubleTapDetector.handle(input, at: now),
             bound.contains(.doubleTap(modifier))
         else { return }
-        cancelPendingSingle()
+        resetTimers()
         onTrigger?(.doubleTap(modifier))
     }
 
     private func handleModifier(_ event: ModifierKeyDetector.Event) {
         switch event {
         case .pressed(let key):
-            if key.singleBinding != pendingBinding {
-                cancelPendingSingle()
-            }
-        case .released(let key, let doubleTap, let held):
-            guard !held else { cancelPendingSingle(); return }
-            if doubleTap, bound.contains(key.doubleBinding) {
-                cancelPendingSingle()
-                onTrigger?(key.doubleBinding)
-            } else if bound.contains(key.singleBinding) {
-                cancelPendingSingle()
-                let hasDoubleTap =
-                    bound.contains(key.doubleBinding)
-                    || key.modifier.map { bound.contains(.doubleTap($0)) } == true
-                guard hasDoubleTap else {
-                    modifierDetector.cancel()
-                    onTrigger?(key.singleBinding)
-                    return
-                }
-                pendingBinding = key.singleBinding
-                pendingSingle = Task { [weak self] in
-                    try? await Task.sleep(for: ModifierKeyDetector.resolutionWindow)
-                    guard !Task.isCancelled, let self else { return }
-                    cancelAfterHiddenKeyDown(at: ProcessInfo.processInfo.systemUptime)
-                    guard !Task.isCancelled else { return }
-                    pendingSingle = nil
-                    pendingBinding = nil
-                    onTrigger?(key.singleBinding)
-                }
-            }
+            for (other, timer) in timers where other != key { timer.reset() }
+            timers[key]?.press()
+        case .released(let key, _, let held):
+            // Longer than a tap, and a bound hold has fired by now or was let go too early.
+            if held { timers[key]?.reset() } else { timers[key]?.release() }
         case .cancelled:
-            cancelPendingSingle()
+            resetTimers()
         }
     }
 
-    private func cancelPendingSingle() {
-        pendingSingle?.cancel()
-        pendingSingle = nil
-        pendingBinding = nil
+    private func resetTimers() {
+        for timer in timers.values { timer.reset() }
     }
 
     private func resetDetectors() {
@@ -205,7 +196,7 @@ final class ModifierTapMonitor: HealthCheckable {
         modifierDetector.reset()
         globeDown = false
         ignoreKeyDowns()
-        cancelPendingSingle()
+        resetTimers()
     }
 
     private static func modifiers(in flags: CGEventFlags) -> Set<DoubleTapModifier> {

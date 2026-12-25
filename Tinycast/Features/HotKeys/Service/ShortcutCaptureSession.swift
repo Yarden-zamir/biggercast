@@ -6,7 +6,7 @@ import Carbon.HIToolbox
 @Observable
 final class ShortcutCaptureSession {
     struct Conflict: Equatable {
-        let binding: HotKeyBinding
+        let press: HotKeyPress
         let owner: String
     }
 
@@ -27,6 +27,7 @@ final class ShortcutCaptureSession {
     private(set) var conflict: Conflict?
     private(set) var pressedCurrentBinding = false
     @ObservationIgnored private var mode = Mode.field
+    @ObservationIgnored private var index = 0
 
     /// The applied Hyper route, read here too because Secure Input hides keystrokes from the tap.
     @ObservationIgnored var hyperRoute: HyperKeyRoute? {
@@ -45,9 +46,10 @@ final class ShortcutCaptureSession {
     /// The same recognizer the global monitor uses, so recording needs no tap and no grant.
     @ObservationIgnored private var detector = ModifierKeyDetector()
 
-    func start(action: HotKeyAction?, mode: Mode, hotKeys: HotKeyManager) {
+    func start(action: HotKeyAction?, index: Int = 0, mode: Mode, hotKeys: HotKeyManager) {
         stop()
         self.mode = mode
+        self.index = index
         heldModifiers = NSEvent.modifierFlags.intersection(Self.chordModifiers)
         _ = detector.handle(
             ModifierKey.held(in: UInt64(NSEvent.modifierFlags.rawValue), globeDown: false),
@@ -217,7 +219,7 @@ final class ShortcutCaptureSession {
             return true
         }
         if mode == .field, bareKey, keyCode == kVK_Delete || keyCode == kVK_ForwardDelete {
-            hotKeys.setBinding(nil, for: action)
+            hotKeys.setTrigger(nil, at: index, for: action)
             hotKeys.recordingAction = nil
             return true
         }
@@ -273,12 +275,12 @@ final class ShortcutCaptureSession {
             cancelModifierCommit()
             // A lone tap or hold is too easy to make by accident while a listener stays open.
             if mode == .live {
-                if doubleTap { commit(key.doubleBinding, action: action, hotKeys: hotKeys) }
+                if doubleTap { commit(key.doublePress, action: action, hotKeys: hotKeys) }
                 return
             }
             if doubleTap || held {
                 commit(
-                    doubleTap ? key.doubleBinding : key.singleBinding,
+                    doubleTap ? key.doublePress : key.singlePress,
                     action: action, hotKeys: hotKeys)
                 return
             }
@@ -288,7 +290,7 @@ final class ShortcutCaptureSession {
                 guard !Task.isCancelled, let self, let hotKeys else { return }
                 modifierCommit = nil
                 awaitingSecondModifier = nil
-                commit(key.singleBinding, action: action, hotKeys: hotKeys)
+                commit(key.singlePress, action: action, hotKeys: hotKeys)
             }
         case .cancelled:
             cancelModifierCommit()
@@ -301,18 +303,21 @@ final class ShortcutCaptureSession {
         awaitingSecondModifier = nil
     }
 
-    private func commit(_ binding: HotKeyBinding, action: HotKeyAction, hotKeys: HotKeyManager) {
-        if mode == .live, binding == hotKeys.binding(for: action) {
+    private func commit(_ press: HotKeyPress, action: HotKeyAction, hotKeys: HotKeyManager) {
+        let triggers = hotKeys.binding(for: action)?.triggers ?? []
+        if mode == .live, triggers.contains(where: { $0.press == press }) {
             pressedCurrentBinding = true
             return
         }
+        let trigger = HotKeyTrigger(
+            press: press, apps: triggers.indices.contains(index) ? triggers[index].apps : [])
         if let owner = hotKeys.conflictOwner(
-            of: binding, excluding: action, includingExternal: mode == .live)
+            of: trigger, at: index, of: action, includingExternal: mode == .live)
         {
-            flashConflict(Conflict(binding: binding, owner: owner))
+            flashConflict(Conflict(press: press, owner: owner))
             return
         }
-        hotKeys.setBinding(binding, for: action)
+        hotKeys.setTrigger(trigger, at: index, for: action)
         if mode == .field { hotKeys.recordingAction = nil }
     }
 

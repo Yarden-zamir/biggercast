@@ -22,14 +22,9 @@ struct ShortcutRecorderPopover: View {
         var tint: Color?
         var prefix: String?
 
-        @MainActor static func binding(
-            _ binding: HotKeyBinding, label: String, tint: Color? = nil
-        )
-            -> Self
-        {
+        @MainActor static func press(_ press: HotKeyPress, label: String, tint: Color? = nil) -> Self {
             Self(
-                caps: binding.recorderKeycaps, label: label, tint: tint,
-                prefix: binding.recorderPrefix)
+                caps: press.recorderKeycaps, label: label, tint: tint, prefix: press.recorderPrefix)
         }
     }
 
@@ -79,23 +74,23 @@ struct ShortcutRecorderPopover: View {
                 isExample: true, tint: capture.physicalError == nil ? nil : .orange)
         }
         if let pending = capture.pendingBare {
-            return .binding(
+            return .press(
                 .combo(pending), label: String(localized: "Overrides typing. Press Return to confirm."),
                 tint: .orange)
         }
         if let conflict = capture.conflict {
-            return .binding(conflict.binding, label: conflict.owner, tint: .orange)
+            return .press(conflict.press, label: conflict.owner, tint: .orange)
         }
         if let key = capture.awaitingSecondModifier {
             let secondPress = capture.heldModifier == key
-            return .binding(
-                secondPress ? key.doubleBinding : key.singleBinding,
+            return .press(
+                secondPress ? key.doublePress : key.singlePress,
                 label: secondPress
                     ? String(localized: "Release to record")
                     : String(localized: "Press again for a double press"))
         }
         if let key = capture.heldModifier {
-            return .binding(key.singleBinding, label: String(localized: "Release or complete the shortcut"))
+            return .press(key.singlePress, label: String(localized: "Release or complete the shortcut"))
         }
         let flags =
             capture.heldGlobe

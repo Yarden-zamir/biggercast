@@ -3,8 +3,12 @@
 `Features/HotKeys/` holds:
 
 - `KeyShortcut`: Sendable model, Carbon keycode + modifiers, layout-aware glyphs via `UCKeyTranslate`.
-- `HotKeyBinding`: what an action is bound to: `.combo(KeyShortcut)`,
-  `.doubleTap(DoubleTapModifier)`, sided `.modifier` / `.doubleModifier`, `.globe`, or `.doubleGlobe`.
+- `HotKeyBinding`: what an action is bound to, a list of one or more `HotKeyTrigger`s. A trigger is a
+  `HotKeyPress` and the apps it is limited to. See [Triggers](#triggers).
+- `HotKeyPress`: `.combo(KeyShortcut)`, `.doubleTap(DoubleTapModifier)`, sided `.modifier` /
+  `.doubleModifier`, `.globe`, `.doubleGlobe`, or `.gesture` for every other `PressStyle`.
+- `PressCounter` / `PressTimer`: count presses and holds of one key; the counter is pure.
+- `ComboRegistration`: one Carbon chord and the action each way of pressing it runs.
 - `HotKeyCenter` wraps Carbon's `RegisterEventHotKey`. `HotKeyManager` takes a
   `HotKeyRegistering` so tests can check which shortcuts it would register.
 - `DoubleTapModifier` / `DoubleTapDetector`: the double-tap recognizer.
@@ -42,10 +46,13 @@ uses Spotlight's shortcut.
 - **A command that opens a palette mode toggles it.** Every one of them enters through
   `PaletteCoordinator.togglePalette(mode:)`, so a second press closes what the first opened. From a
   launcher row the palette is in `.launcher`, so the row always re-points instead.
-- **`HotKeyBinding` is the one thing an action is bound to, with two engines.** A
-  `.combo` is a Carbon registration; all modifier-only bindings are recognized by
-  `ModifierTapMonitor`, because Carbon cannot see a lone modifier at all. Its `Codable` is the
-  synthesised one.
+- **`HotKeyBinding` is the one thing an action is bound to, with two engines.** A press of a chord is a
+  Carbon registration; all modifier-only presses are recognized by `ModifierTapMonitor`, because
+  Carbon cannot see a lone modifier at all.
+- **A binding is never empty, and one plain press keeps the shape every earlier build wrote.** Only
+  several triggers, or one limited to some apps, encode as a list.
+- **`HotKeyPress(_: KeyGesture)` keeps one spelling per press**, so equality and conflicts can compare
+  cases. Never build `.gesture` directly.
 - `KeyShortcut`'s hand-written `init(from:)` is a correctness seam, not a format one: it routes every
   decode through the initializer that masks device modifier bits off.
 - **The modifier-only detectors stay Foundation-only and pure** for `HotKeyTests`, with the clock
@@ -101,9 +108,10 @@ gone. A rename outside Tinycast or a new Snippets Folder therefore drops the sho
 travels in a backup, where an imported snippet lands at a new path
 (see [snippets.md](snippets.md#shortcuts)).
 
-`HotKeyBinding` takes the synthesised `Codable`, so a `.combo` writes
+`HotKeyPress` takes the synthesised `Codable`, so a `.combo` writes
 `{"combo":{"_0":{"carbonKeyCode":N,"carbonModifiers":N}}}` and a `.doubleTap` writes
-`{"doubleTap":{"_0":"command"}}`. `KeyShortcut` keeps a hand-written `init(from:)`: not a format seam,
+`{"doubleTap":{"_0":"command"}}`. `HotKeyBinding` writes that shape for one plain trigger and a list of
+triggers otherwise. `KeyShortcut` keeps a hand-written `init(from:)`: not a format seam,
 but the guarantee that every decode runs through the initializer that masks device modifier bits off.
 `SettingsBackup.HotkeyBackup` stores the same values, so the backup file carries this shape too; only
 export → import within one build is guaranteed to round-trip.
@@ -137,6 +145,26 @@ unregistered, and `WindowCommandCoordinator.runWindowCommand` re-checks the swit
 (see [window-management.md](window-management.md)); a system-action shortcut likewise goes through
 `SystemActionCoordinator.runSystemAction(id:)`, so the confirmation gate holds for a hotkey exactly as it does for the
 palette.
+
+## Triggers
+
+An action runs from any number of triggers. The recorder field shows the first one and a count of the
+rest; its **…** button, or **Edit Shortcuts…** in its context menu, opens `ShortcutTriggersPanel`.
+There each trigger has a number of presses (1 to 9), **Hold** for the last press, and the apps it works
+in. No app means every app.
+
+- **Presses and holds.** `PressCounter` decides. It fires as soon as no other bound style of the same
+  key is possible: a key with only a plain press still fires on key-down. A press that another style
+  continues waits 300 ms for the next one, and a hold fires after 400 ms while the key is still down.
+  A modifier fires on its release, because only that proves it was pressed alone.
+- **One chord, several actions.** Carbon takes a chord once, so `HotKeyManager.comboPlans` groups the
+  triggers by chord. The registration is named after the first trigger that uses it.
+- **Apps.** A limited trigger exists only while one of its apps is in front, so the key reaches every
+  other app. `frontmostAppChanged(to:)` re-syncs both engines. Two triggers may share a press when no
+  app hears both; a trigger for every app conflicts with a limited one.
+- **Settings file.** `cmd+k or double-tap f5 or hold left cmd x3 in com.apple.mail, com.apple.Notes`:
+  `or` separates triggers, `double-tap` or `x3` is the number of presses, `hold` holds the last one,
+  and `in` lists bundle identifiers.
 
 ## Modifier-only shortcuts
 
