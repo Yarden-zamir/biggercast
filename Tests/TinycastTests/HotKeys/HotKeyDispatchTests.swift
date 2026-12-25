@@ -524,16 +524,17 @@ struct HotKeyDispatchTests {
         let fields = VStack(spacing: 12) {
             KeyRemapRow(
                 source: .constant(.section), destination: .constant(RemapKey.named("f17")),
-                scope: .constant(.builtIn), note: "Apple Internal Keyboard / Trackpad"
+                hold: .constant(nil), scope: .constant(.builtIn), note: "Apple Internal Keyboard / Trackpad"
             ) {}
             Divider()
             KeyRemapRow(
-                source: .constant(RemapKey.named("leftControl")),
-                destination: .constant(RemapKey.named("leftCommand")), scope: .constant(.external), note: nil
+                source: .constant(.capsLock), destination: .constant(RemapKey.named("escape")),
+                hold: .constant(RemapKey.named("leftControl")), scope: .constant(.external), note: nil
             ) {}
             Divider()
             KeyRemapRow(
-                source: .constant(nil), destination: .constant(nil), scope: .constant(.all), note: nil
+                source: .constant(nil), destination: .constant(nil), hold: .constant(nil),
+                scope: .constant(.all), note: nil
             ) {}
         }
         .padding()
@@ -541,7 +542,7 @@ struct HotKeyDispatchTests {
         .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: fields)
         let width = Theme.Size.settingsWindow.width - Theme.Size.settingsSidebar - 64
-        let rect = NSRect(x: 0, y: 0, width: width, height: 180)
+        let rect = NSRect(x: 0, y: 0, width: width, height: 260)
         let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }

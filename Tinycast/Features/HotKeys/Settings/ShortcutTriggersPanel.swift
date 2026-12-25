@@ -78,6 +78,7 @@ private struct ShortcutTriggerRow: View {
                 Stepper(value: taps, in: 1...PressStyle.maxTaps) {
                     Text(style.taps == 1 ? "Press once" : "Press \(style.taps) times")
                         .monospacedDigit()
+                        .frame(minWidth: 96, alignment: .leading)
                 }
                 .fixedSize()
                 Toggle("Hold", isOn: holds)

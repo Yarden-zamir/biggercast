@@ -1,5 +1,6 @@
 import Carbon.HIToolbox
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Tinycast
@@ -167,6 +168,40 @@ struct HotKeyTriggerTests {
         #expect(rig.shortcuts == [Self.key])
         rig.manager.frontmostAppChanged(to: Self.notes)
         #expect(rig.center.entries.isEmpty)
+    }
+
+    @Test func theShortcutsPanelFitsItsWidth() throws {
+        let rig = try Rig()
+        rig.manager.setBinding(
+            try Self.binding(
+                HotKeyTrigger(press: .combo(Self.other)),
+                HotKeyTrigger(press: Self.press(.modifier(.leftCommand), 3, holds: true)),
+                HotKeyTrigger(press: Self.press(.combo(Self.key), 2), apps: [Self.mail, Self.notes])),
+            for: .togglePalette)
+        let folder = try ScratchDirectory("shortcuts-panel")
+        let ranking = LauncherRankingStore(fileURL: folder.url.appending(path: "ranking.json"))
+        let index = AppIndex(ranking: ranking, aliases: AliasStore(defaults: rig.scratch.defaults))
+        let panel = VStack(spacing: Theme.Spacing.xl) {
+            ShortcutRecorder(action: .togglePalette)
+            ShortcutTriggersPanel(action: .togglePalette)
+        }
+        .padding()
+        .environment(rig.manager)
+        .environment(index)
+        .background(Color(nsColor: .windowBackgroundColor))
+        let host = NSHostingView(rootView: panel)
+        host.frame.size = host.fittingSize
+        let window = NSWindow(
+            contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width <= Theme.Size.editorSheetWidth + 40)
+        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: image)
+        Attachment.record(
+            try #require(image.representation(using: .png, properties: [:])), named: "Shortcuts panel.png")
     }
 
     @Test func anActionCannotTakeItsOwnShortcutTwice() throws {
