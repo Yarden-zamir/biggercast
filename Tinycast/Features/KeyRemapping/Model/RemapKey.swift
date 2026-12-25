@@ -40,6 +40,9 @@ struct RemapKey: Hashable, Sendable, Identifiable {
         globe
     ]
 
+    /// Keys people roll over while typing, where a quick overlap must never become a chord.
+    var isTypingKey: Bool { id == "space" || Self.characters.contains(self) }
+
     private static let special: [RemapKey] = [
         keyboard("escape", 0x29, "esc"),
         keyboard("tab", 0x2B, "⇥"),
