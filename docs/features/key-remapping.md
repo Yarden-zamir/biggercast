@@ -78,6 +78,9 @@ as F13, F14 and F15.
   Key. Only F13 to F20 qualify: in Apple's IOHIDFamily table, F21 to F24 have no key code, and Print
   Screen shares F13's. F20 goes first, and F15 and F14 last because macOS can use them for brightness.
   Two remaps share a carrier only when source, tap and hold are all equal.
+- **Output keeps the order of input.** A timer or the main actor has no proxy, so it posts at the entry
+  and the event passes this tap again. While one is on its way, `TapOrHoldTap` sends everything after it
+  the same way; otherwise a release would overtake its press and leave a modifier down.
 - **`TapOrHoldEngine` decides and holds the only record of what is down.** Pause, Secure Input, a
   settings change, a disabled tap and quit all go through `reset()`, which releases it. A second press
   without a release also ends the first. Posts happen under the tap's lock, so a release never
@@ -128,7 +131,8 @@ devices, so a keyboard that reports different identifiers on another Mac needs n
 ## Recovery
 
 - Turn **Remap keys** off, or quit Tinycast. Both restore every key Tinycast changed.
-- After a crash, opening Tinycast again restores the keys from the journal.
+- After a crash, opening Tinycast again restores the keys from the journal. Until then, or until a
+  restart, a tap-or-hold key sends its carrier and does nothing. Settings warns when the key types text.
 - A restart clears every HID mapping on the Mac.
 - As a last resort, `hidutil property --set '{"UserKeyMapping":[]}'` clears every keyboard's
   mappings, including other tools' and the Hyper Key's.

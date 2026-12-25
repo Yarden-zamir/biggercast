@@ -162,6 +162,11 @@ in. No app means every app.
 - **Apps.** A limited trigger exists only while one of its apps is in front, so the key reaches every
   other app. `frontmostAppChanged(to:)` re-syncs both engines. Two triggers may share a press when no
   app hears both; a trigger for every app conflicts with a limited one.
+- **Interruptions.** A rebind, often from an app switch mid-chord, ends every gesture but remembers
+  which modifiers are held, so letting go of a chord never looks like a lone press. A recorder or
+  Secure Input resets counts too, because the release may never arrive.
+- **Older builds.** A build from before triggers cannot read a list or a new press style. That shortcut
+  is inactive there, and a backup that holds one does not import.
 - **Settings file.** `cmd+k or double-tap f5 or hold left cmd x3 in com.apple.mail, com.apple.Notes`:
   `or` separates triggers, `double-tap` or `x3` is the number of presses, `hold` holds the last one,
   and `in` lists bundle identifiers.

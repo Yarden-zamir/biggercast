@@ -28,8 +28,8 @@ struct PressCounter: Sendable {
     private var canContinue: Bool { styles.contains { $0.taps > taps } }
 
     mutating func press(at now: TimeInterval) -> Outcome {
-        guard !isDown else { return .none }
-        if let deadline, now > deadline { reset() }
+        // A second press means the release was missed, so the count starts over.
+        if isDown || deadline.map({ now > $0 }) == true { reset() }
         isDown = true
         taps += 1
         deadline = nil

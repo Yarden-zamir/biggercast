@@ -418,6 +418,7 @@
 		6D671A452C1A80946D49E69B /* ClipboardEditField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51903548B005B2EF070C8AE2 /* ClipboardEditField.swift */; };
 		6D8ACC18B2C9B5CB9FAF0E7B /* PressCounterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C1B6C3C08E60751E1332B16 /* PressCounterTests.swift */; };
 		6DAE1E540D1A9C62A35FDED6 /* RemovedFeatureSettingsMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00B1392A58AD83E87B3EF5E7 /* RemovedFeatureSettingsMigrationTests.swift */; };
+		6E45441B437E7FF0EAB0E3EC /* TapOrHoldOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AD2C7F6A5125BF05B6DD9B4 /* TapOrHoldOrderTests.swift */; };
 		6E6C27BE575CACD8A0070311 /* LauncherSettingsFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A65369C9F6E1AE2770348BD6 /* LauncherSettingsFile.swift */; };
 		6F076223EA47A68C1490F674 /* FolderPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 236934966557373B61455B3C /* FolderPicker.swift */; };
 		6F456A169CA493C8B87C3223 /* CustomCommandListTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770088BA0AB6E44BC782CB8D /* CustomCommandListTests.swift */; };
@@ -1371,6 +1372,7 @@
 		69355E855F32878E5D10FCC6 /* InterfaceSizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceSizeTests.swift; sourceTree = "<group>"; };
 		6951305850D11CA90D16A162 /* WindowLayoutRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayoutRunner.swift; sourceTree = "<group>"; };
 		6A50927194936D8A34C8D939 /* UpdateCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateCheckTests.swift; sourceTree = "<group>"; };
+		6AD2C7F6A5125BF05B6DD9B4 /* TapOrHoldOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapOrHoldOrderTests.swift; sourceTree = "<group>"; };
 		6AF26598BE61F114D5999541 /* NotesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesSettingsView.swift; sourceTree = "<group>"; };
 		6B3211AE96CC02B95F40B231 /* OnboardingShortcutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingShortcutView.swift; sourceTree = "<group>"; };
 		6B72293B3B389C529488B6ED /* CalcSubstance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcSubstance.swift; sourceTree = "<group>"; };
@@ -2871,6 +2873,7 @@
 				A9D4E0D04D0B5F753CFDCD75 /* KeyRemapTests.swift */,
 				28244C0D344FFE611367AE31 /* TapOrHoldControllerTests.swift */,
 				BC49BF02E05DE822D4D0E0C3 /* TapOrHoldEngineTests.swift */,
+				6AD2C7F6A5125BF05B6DD9B4 /* TapOrHoldOrderTests.swift */,
 				4041111F06ADA985B9BA46B1 /* TapOrHoldPlanTests.swift */,
 				AF226B44A309AAA5DBD35249 /* TapOrHoldTapTests.swift */,
 			);
@@ -5245,6 +5248,7 @@
 				5D403986B8AD825857393C8D /* SystemActionTests.swift in Sources */,
 				4B3BE12BE4D0B0253DB27FA8 /* TapOrHoldControllerTests.swift in Sources */,
 				8C94B6BD9CA53EBDB12444EA /* TapOrHoldEngineTests.swift in Sources */,
+				6E45441B437E7FF0EAB0E3EC /* TapOrHoldOrderTests.swift in Sources */,
 				5B5020965F4CF531BC5090FE /* TapOrHoldPlanTests.swift in Sources */,
 				2429B5C55175718CF43F5EA6 /* TapOrHoldTapTests.swift in Sources */,
 				C629C6FD934CAC7B03460C9D /* UpdateCheckTests.swift in Sources */,

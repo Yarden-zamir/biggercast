@@ -333,6 +333,7 @@ final class HotKeyManager {
     /// Rebuilt wholesale, like the modifier-tap map, so an equivalent cannot outlive its binding.
     private func syncSecureInputEquivalents() {
         clearSecureInputEquivalents()
+        combos.values.forEach { $0.reset() }
         guard isActive, let includesShift = secureInputEquivalentsIncludeShift else { return }
         let chord = KeyShortcut.hyperChord(includesShift: includesShift)
         let originals = Dictionary(uniqueKeysWithValues: combos.values.map { ($0.plan.shortcut, $0) })
@@ -474,6 +475,7 @@ final class HotKeyManager {
         clearSecureInputEquivalents()
         for (id, combo) in combos where wanted[id] != combo.plan {
             center.unregister(id: id)
+            combo.reset()
             combos[id] = nil
         }
         for (id, plan) in wanted where combos[id] == nil {
@@ -494,8 +496,10 @@ final class HotKeyManager {
                 guard let shortcut = trigger.press.shortcut else { continue }
                 let id = ids[shortcut] ?? action.defaultsKey + (index == 0 ? "" : "#\(index)")
                 ids[shortcut] = id
-                plans[id, default: .init(shortcut: shortcut, actions: [:])]
-                    .actions[trigger.press.style] = action
+                var plan = plans[id] ?? .init(shortcut: shortcut, actions: [:])
+                // Stored duplicates keep running the first action, as when Carbon refused the second.
+                if plan.actions[trigger.press.style] == nil { plan.actions[trigger.press.style] = action }
+                plans[id] = plan
             }
         }
         return plans
@@ -513,7 +517,9 @@ final class HotKeyManager {
         modifierTaps = [:]
         for action in candidateActions {
             for trigger in bindings[action]?.triggers ?? []
-            where trigger.press.usesModifierTapMonitor && trigger.applies(in: frontmostApp) {
+            where trigger.press.usesModifierTapMonitor && trigger.applies(in: frontmostApp)
+                && modifierTaps[trigger.press] == nil
+            {
                 modifierTaps[trigger.press] = action
             }
         }
@@ -566,7 +572,10 @@ final class HotKeyManager {
     private func applyPause() {
         let paused = isRecording
         guard paused != center.isPaused else { return }
-        if paused { secureInputPressed.removeAll(keepingCapacity: true) }
+        if paused {
+            secureInputPressed.removeAll(keepingCapacity: true)
+            combos.values.forEach { $0.reset() }
+        }
         center.isPaused = paused
         modifierTapMonitor.isPaused = paused
         if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }

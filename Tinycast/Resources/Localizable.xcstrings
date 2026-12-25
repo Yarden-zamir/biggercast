@@ -48312,6 +48312,58 @@
         }
       }
     },
+    "If Tinycast crashes, this key stops typing until Tinycast opens again or you restart the Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falls Tinycast abstürzt, tippt diese Taste nicht mehr, bis Tinycast wieder geöffnet oder der Mac neu gestartet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Tinycast se bloquea, esta tecla deja de escribir hasta que Tinycast se vuelva a abrir o reinicies el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Tinycast plante, cette touche n’écrit plus rien jusqu’à ce que Tinycast soit rouvert ou que le Mac redémarre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycastがクラッシュすると、Tinycastを再び開くかMacを再起動するまで、このキーでは入力できなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast가 비정상 종료되면 Tinycast를 다시 열거나 Mac을 재시동할 때까지 이 키로 입력할 수 없습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o Tinycast falhar, esta tecla deixa de digitar até o Tinycast ser aberto de novo ou o Mac ser reiniciado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если Tinycast аварийно завершится, эта клавиша не будет печатать, пока вы не откроете Tinycast снова или не перезагрузите Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果 Tinycast 崩溃，在重新打开 Tinycast 或重新启动 Mac 之前，此按键将无法输入。"
+          }
+        }
+      }
+    },
     "Ignore modifiers on F1 to F10" : {
       "localizations" : {
         "de" : {

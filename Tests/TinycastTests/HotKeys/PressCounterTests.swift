@@ -88,6 +88,14 @@ struct PressCounterTests {
         #expect(Self.tap(&counter, times: 1, from: 1.1) == [Self.double])
     }
 
+    @Test func aPressWhoseReleaseWasLostStartsOver() {
+        var counter = PressCounter(styles: [Self.double], firesOnPress: true)
+        _ = counter.press(at: 0)
+        #expect(counter.press(at: 0.1) == .none)
+        _ = counter.release(at: 0.15)
+        #expect(counter.press(at: 0.2) == .fire(Self.double))
+    }
+
     @Test func aCancelledGestureNeverFires() {
         var counter = PressCounter(styles: [Self.single, Self.hold], firesOnPress: false)
         _ = counter.press(at: 0)

@@ -40,7 +40,13 @@ final class TapOrHoldTap: TapOrHoldTapping {
         var runLoop: CFRunLoop?
         var timer: CFRunLoopTimer?
         var isRunning = true
+        /// Posted at the entry and not back at this tap yet; what follows must queue behind them.
+        var inFlight = 0
+        var lastPostAt: TimeInterval = 0
     }
+
+    /// A posted event that has not come back by then never will, so order stops depending on it.
+    private static let maxFlight: TimeInterval = 0.1
 
     private let state = Mutex(State())
     private let effects: Effects
@@ -77,16 +83,16 @@ final class TapOrHoldTap: TapOrHoldTapping {
     }
 
     func configure(_ routes: [Int: TapOrHoldKey]) {
-        state.withLock { perform($0.engine.configure(routes), proxy: nil) }
+        state.withLock { perform($0.engine.configure(routes), &$0, proxy: nil) }
     }
 
     func cancelHolds() {
-        state.withLock { perform($0.engine.reset(), proxy: nil) }
+        state.withLock { perform($0.engine.reset(), &$0, proxy: nil) }
     }
 
     func stop() {
         state.withLock { state in
-            perform(state.engine.reset(), proxy: nil)
+            perform(state.engine.reset(), &state, proxy: nil)
             state.isRunning = false
             guard let runLoop = state.runLoop else { return }
             // A queued stop also covers closing before the worker enters its run loop.
@@ -103,28 +109,40 @@ final class TapOrHoldTap: TapOrHoldTapping {
     func handle(_ type: CGEventType, _ event: CGEvent, proxy: CGEventTapProxy?) -> CGEvent? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             state.withLock { state in
+                state.inFlight = 0
                 // Whatever was released meanwhile went unseen, so nothing may stay held.
-                perform(state.engine.reset(), proxy: nil)
+                perform(state.engine.reset(), &state, proxy: nil)
                 if state.isRunning, let port = state.port { CGEvent.tapEnable(tap: port, enable: true) }
             }
             return event
         }
-        guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticTag,
-            let kind = Self.kind(of: type, event)
-        else { return event }
+        guard event.getIntegerValueField(.eventSourceUserData) != Self.syntheticTag else {
+            state.withLock { $0.inFlight = max($0.inFlight - 1, 0) }
+            return event
+        }
+        guard let kind = Self.kind(of: type, event) else { return event }
         // A key another process posts carries the flags its sender chose, as with a real modifier.
         if case .key = kind, event.getIntegerValueField(.eventSourceUnixProcessID) != 0 { return event }
         let passes = state.withLock { state in
+            let now = uptime()
+            if now - state.lastPostAt > Self.maxFlight { state.inFlight = 0 }
+            // Straight on from here, a key would overtake what is still on its way to this tap.
+            let isQueueing = state.inFlight > 0
+            let proxy = isQueueing ? nil : proxy
             // A key that waits outlives this callback, so the engine keeps a copy.
             let kept = state.engine.isHoldingBackKeys ? event.copy() ?? event : event
             let outputs = state.engine.handle(
-                TapOrHoldEngine.Input(kind: kind, flags: event.flags.rawValue, time: uptime(), event: kept))
+                TapOrHoldEngine.Input(
+                    kind: kind, flags: event.flags.rawValue, time: Self.time(of: event, now: now), event: kept
+                ))
             defer { scheduleTimer(state) }
-            guard case .forward(let last, let flags) = outputs.last, last === event else {
-                perform(outputs, proxy: proxy)
+            guard case .forward(let last, let flags) = outputs.last, last === event || last === kept,
+                !(isQueueing && kind.isKey)
+            else {
+                perform(outputs, &state, proxy: proxy)
                 return false
             }
-            perform(outputs.dropLast(), proxy: proxy)
+            perform(outputs.dropLast(), &state, proxy: proxy)
             if flags != 0 { event.flags.insert(CGEventFlags(rawValue: flags)) }
             return true
         }
@@ -134,9 +152,15 @@ final class TapOrHoldTap: TapOrHoldTapping {
     /// Turns an undecided press into a hold once its time is up.
     func timerFired() {
         state.withLock { state in
-            perform(state.engine.expire(at: uptime()), proxy: nil)
+            perform(state.engine.expire(at: uptime()), &state, proxy: nil)
             scheduleTimer(state)
         }
+    }
+
+    /// When the key moved, not when this thread got to it. A time that makes no sense is ignored.
+    private static func time(of event: CGEvent, now: TimeInterval) -> TimeInterval {
+        let time = TimeInterval(event.timestamp) / 1e9
+        return (now - 2...now).contains(time) ? time : now
     }
 
     private static func kind(of type: CGEventType, _ event: CGEvent) -> TapOrHoldEngine<CGEvent>.Kind? {
@@ -167,21 +191,34 @@ final class TapOrHoldTap: TapOrHoldTapping {
 
     // MARK: - Output
 
-    private func perform(_ outputs: some Sequence<TapOrHoldEngine<CGEvent>.Output>, proxy: CGEventTapProxy?) {
+    private func perform(
+        _ outputs: some Sequence<TapOrHoldEngine<CGEvent>.Output>, _ state: inout State,
+        proxy: CGEventTapProxy?
+    ) {
         for output in outputs {
             switch output {
             case .forward(let event, let flags):
                 if flags != 0 { event.flags.insert(CGEventFlags(rawValue: flags)) }
                 // Tagged, because one posted without a proxy meets this tap again.
                 event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticTag)
-                effects.post(event, proxy)
+                post(event, &state, proxy: proxy)
             case .send(.capsLock, let phase, _):
                 // A posted Caps Lock event does not move the lock itself.
                 if phase == .down { effects.toggleCapsLock() }
             case .send(let key, let phase, let flags):
-                if let event = Self.event(for: key, phase, flags: flags) { effects.post(event, proxy) }
+                if let event = Self.event(for: key, phase, flags: flags) {
+                    post(event, &state, proxy: proxy)
+                }
             }
         }
+    }
+
+    private func post(_ event: CGEvent, _ state: inout State, proxy: CGEventTapProxy?) {
+        if proxy == nil {
+            state.inFlight += 1
+            state.lastPostAt = uptime()
+        }
+        effects.post(event, proxy)
     }
 
     private static func event(

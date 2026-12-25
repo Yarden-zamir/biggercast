@@ -24,6 +24,7 @@ struct TapOrHoldTapTests {
         #expect(rig.posted == ["59 flags"])
         let control: CGEventFlags = [.maskControl, CGEventFlags(rawValue: ModifierKey.leftControl.deviceMask)]
         #expect(rig.postedFlags == [control])
+        rig.returnPosted()
 
         let k = try #require(try rig.key(kVK_ANSI_K, down: true))
         #expect(k.flags.contains(control))
@@ -39,6 +40,7 @@ struct TapOrHoldTapTests {
         #expect(try rig.key(kVK_F20, down: false) == nil)
         #expect(rig.posted == ["59 flags", "59 flags"])
         #expect(rig.postedFlags.last == [])
+        rig.returnPosted()
         #expect(try rig.key(kVK_ANSI_K, down: false)?.flags.contains(.maskControl) == false)
     }
 
@@ -172,6 +174,11 @@ struct TapOrHoldTapTests {
             // A key from the keyboard carries no sending process.
             event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
             return tap.handle(event.type, event, proxy: nil)
+        }
+
+        /// What was posted at the entry reaches this tap again before anything newer.
+        func returnPosted() {
+            for event in events { _ = tap.handle(event.type, event, proxy: nil) }
         }
 
         func holdControl() throws {

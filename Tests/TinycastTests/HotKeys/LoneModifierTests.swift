@@ -73,6 +73,43 @@ struct LoneModifierTests {
         #expect(keyboard.triggered == [hold])
     }
 
+    @Test func anAppSwitchDuringAChordFiresNoLoneModifier() throws {
+        let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)])
+        let command = CGEventFlags.maskCommand.rawValue | ModifierKey.leftCommand.deviceMask
+        let both = command | CGEventFlags.maskControl.rawValue | ModifierKey.leftControl.deviceMask
+        keyboard.command(down: true)
+        keyboard.send(.flagsChanged, keyCode: kVK_Control, flags: both)
+        keyboard.keyDowns += 1
+        keyboard.bind([.modifier(.leftCommand), .doubleModifier(.rightOption)])
+        keyboard.send(.flagsChanged, keyCode: kVK_Control, flags: command)
+        keyboard.command(down: false)
+        #expect(keyboard.triggered.isEmpty)
+    }
+
+    @Test func aModifierHeldWhenListeningStartsIsNotAFreshPress() throws {
+        let command = CGEventFlags.maskCommand.rawValue | ModifierKey.leftCommand.deviceMask
+        let both = command | CGEventFlags.maskControl.rawValue | ModifierKey.leftControl.deviceMask
+        let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)], held: both)
+        keyboard.send(.flagsChanged, keyCode: kVK_Control, flags: command)
+        keyboard.command(down: false)
+        #expect(keyboard.triggered.isEmpty)
+    }
+
+    /// A tap-or-hold key can keep a release back and post it again with its own tag.
+    @Test func aReleaseThatWaitedDoesNotBreakTheNextPress() throws {
+        let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)])
+        keyboard.command(down: true)
+        keyboard.keyDowns += 1
+        keyboard.command(down: false, tag: TapOrHoldTap.syntheticTag)
+        keyboard.globe(down: true)
+        keyboard.keyDowns += 1
+        keyboard.globe(down: false, tag: TapOrHoldTap.syntheticTag)
+        #expect(keyboard.triggered.isEmpty)
+        keyboard.command(down: true)
+        keyboard.command(down: false)
+        #expect(keyboard.triggered == [.modifier(.leftCommand)])
+    }
+
     @Test func theKeyMacOSSendsAfterGlobeIsNotAPress() throws {
         let keyboard = try ModifierKeyboard(bound: [.doubleGlobe])
         for _ in 0..<2 {
@@ -94,7 +131,7 @@ private final class ModifierKeyboard {
     private var callback: CGEventTapCallBack?
     private var userInfo: UnsafeMutableRawPointer?
 
-    init(bound: Set<HotKeyPress>) throws {
+    init(bound: Set<HotKeyPress>, held: UInt64 = 0) throws {
         var context = CFMachPortContext()
         let port = try #require(CFMachPortCreate(nil, { _, _, _, _ in }, &context, nil))
         let monitor = ModifierTapMonitor(
@@ -106,6 +143,7 @@ private final class ModifierKeyboard {
                 },
                 enable: { _, _ in },
                 isEnabled: { _ in true },
+                currentFlags: { held },
                 keyDownCount: { [weak self] in self?.keyDowns ?? 0 }))
         monitor.onTrigger = { [weak self] in self?.triggered.append($0) }
         self.monitor = monitor
@@ -113,15 +151,17 @@ private final class ModifierKeyboard {
         _ = try #require(callback)
     }
 
+    func bind(_ presses: Set<HotKeyPress>) { monitor?.update(bound: presses) }
+
     func command(down: Bool, tag: Int64 = 0) {
         let flags = CGEventFlags.maskCommand.rawValue | ModifierKey.leftCommand.deviceMask
         send(.flagsChanged, keyCode: kVK_Command, flags: down ? flags : 0, tag: tag)
     }
 
-    func globe(down: Bool) {
+    func globe(down: Bool, tag: Int64 = 0) {
         send(
             .flagsChanged, keyCode: kVK_Function,
-            flags: down ? CGEventFlags.maskSecondaryFn.rawValue : 0)
+            flags: down ? CGEventFlags.maskSecondaryFn.rawValue : 0, tag: tag)
     }
 
     func send(_ type: CGEventType, keyCode: Int, flags: UInt64, tag: Int64 = 0) {

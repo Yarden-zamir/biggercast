@@ -260,11 +260,11 @@ struct TapOrHoldEngineTests {
         #expect(rig.reset() == ["space-"])
     }
 
-    @Test func resetHandsBackTheKeysThatWereWaiting() {
+    @Test func resetTypesEverythingThatWasWaiting() {
         var rig = Rig()
         _ = rig.down(Self.space, 0)
         _ = rig.down(Self.k, 40)
-        #expect(rig.reset() == ["40+"])
+        #expect(rig.reset() == ["space+", "space-", "40+"])
         #expect(rig.engine.deadline == nil)
     }
 

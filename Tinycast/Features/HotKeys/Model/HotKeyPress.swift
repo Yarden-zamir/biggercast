@@ -69,7 +69,14 @@ enum HotKeyPress: Hashable, Sendable, Codable {
 
     func conflicts(with other: Self) -> Bool {
         if self == other { return true }
-        return style == other.style && !modifierKeys.isDisjoint(with: other.modifierKeys)
+        guard !modifierKeys.isDisjoint(with: other.modifierKeys) else { return false }
+        return style == other.style || hidesLongerCount(of: other) || other.hidesLongerCount(of: self)
+    }
+
+    /// The side-agnostic double press runs on the second release, so no third press is ever counted.
+    private func hidesLongerCount(of other: Self) -> Bool {
+        if case .doubleTap = self { return other.style.taps > 2 }
+        return false
     }
 
     /// The key's caps once, for a site that says the style in words.

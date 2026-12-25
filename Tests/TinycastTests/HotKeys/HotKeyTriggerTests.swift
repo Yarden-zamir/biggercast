@@ -204,6 +204,44 @@ struct HotKeyTriggerTests {
             try #require(image.representation(using: .png, properties: [:])), named: "Shortcuts panel.png")
     }
 
+    @Test func aHoldInProgressEndsWhenARecorderOpens() async throws {
+        let rig = try Rig()
+        var toggles = 0
+        rig.manager.onTogglePalette = { toggles += 1 }
+        rig.manager.setBinding(
+            HotKeyBinding(Self.press(.combo(Self.key), 1, holds: true)), for: .togglePalette)
+        try #require(rig.center.entries.values.first).press()
+        rig.manager.isRecordingInSettings = true
+        try await Task.sleep(for: .seconds(PressCounter.holdDelay * 2))
+        #expect(toggles == 0)
+    }
+
+    @Test func storedDuplicatesKeepRunningTheFirstAction() throws {
+        let scratch = try ScratchDefaults("hotkey-duplicates")
+        let stored = String(decoding: try JSONEncoder().encode(HotKeyBinding.combo(Self.key)), as: UTF8.self)
+        for action in [HotKeyAction.togglePalette, .command(.searchEmoji)] {
+            scratch.defaults.set(stored, forKey: action.defaultsKey)
+        }
+        let (manager, center) = HotKeyDispatchTests.manager(on: scratch.defaults)
+        HotKeyDispatchTests.loadWithNoAuthoredItems(manager)
+        manager.activate()
+        var toggles = 0
+        var commands = 0
+        manager.onTogglePalette = { toggles += 1 }
+        manager.onRunCommand = { _ in commands += 1 }
+        for entry in center.entries.values { entry.tap() }
+        #expect(toggles == 1)
+        #expect(commands == 0)
+    }
+
+    @Test func aDoublePressOfEitherSideHidesEveryLongerCount() {
+        let triple = Self.press(.modifier(.leftCommand), 3)
+        #expect(HotKeyPress.doubleTap(.command).conflicts(with: triple))
+        #expect(triple.conflicts(with: .doubleTap(.command)))
+        #expect(!HotKeyPress.doubleModifier(.leftCommand).conflicts(with: triple))
+        #expect(!HotKeyPress.doubleTap(.option).conflicts(with: triple))
+    }
+
     @Test func anActionCannotTakeItsOwnShortcutTwice() throws {
         let rig = try Rig()
         rig.manager.setBinding(.combo(Self.key), for: .togglePalette)

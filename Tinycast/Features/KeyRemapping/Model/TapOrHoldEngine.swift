@@ -12,6 +12,11 @@ struct TapOrHoldEngine<Event> {
         case click
         /// Drags, scrolls and button releases: they carry a held modifier but decide nothing.
         case pointer
+
+        var isKey: Bool {
+            if case .key = self { return true }
+            return false
+        }
     }
 
     struct Input {
@@ -77,20 +82,31 @@ struct TapOrHoldEngine<Event> {
     /// Lets go of every key this engine holds down and hands back the keys still waiting.
     mutating func reset() -> [Output] {
         var outputs: [Output] = []
+        var typed: [Output] = []
         while let press = presses.popLast() {
             switch press.phase {
-            case .undecided: break
+            case .undecided: typed = typedKey(press.key, press.input)
             case .tapping: outputs.append(send(press.key.tap, .up, flags: hardwareFlags))
             case .holding: outputs.append(send(press.key.hold, .up, flags: hardwareFlags))
             }
         }
+        outputs += typed
         for input in waiting {
-            if case .key(let code, _) = input.kind, routes[code] != nil { continue }
+            if case .key(let code, let phase) = input.kind, let key = routes[code] {
+                if phase == .down { outputs += typedKey(key, input) }
+                continue
+            }
             outputs.append(.forward(input.event, addingFlags: 0))
         }
         waiting = []
         lastTap = nil
         return outputs
+    }
+
+    /// A letter typed before a reset must not vanish; an Escape nobody finished pressing may.
+    private func typedKey(_ key: TapOrHoldKey, _ input: Input) -> [Output] {
+        guard key.source.isTypingKey else { return [] }
+        return [.down, .up].map { send(key.tap, $0, flags: input.flags) }
     }
 
     // MARK: - Transitions

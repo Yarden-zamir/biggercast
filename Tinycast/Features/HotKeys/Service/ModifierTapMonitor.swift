@@ -21,13 +21,14 @@ private func modifierTapEventTapCallback(
     }
     // A tap-or-hold key acting as a modifier is not that modifier pressed alone.
     let isTapOrHold = event.getIntegerValueField(.eventSourceUserData) == TapOrHoldTap.syntheticTag
-    let isFlagsChanged = type == .flagsChanged && !isTapOrHold
+    let isFlagsChanged = type == .flagsChanged
     let flagsRaw = event.flags.rawValue
     let keyCode =
         type == .keyDown || isFlagsChanged
         ? Int(event.getIntegerValueField(.keyboardEventKeycode)) : -1
     MainActor.assumeIsolated {
-        monitor.process(isFlagsChanged: isFlagsChanged, flagsRaw: flagsRaw, keyCode: keyCode)
+        monitor.process(
+            isFlagsChanged: isFlagsChanged, flagsRaw: flagsRaw, keyCode: keyCode, isAlone: !isTapOrHold)
     }
     return Unmanaged.passUnretained(event)
 }
@@ -41,6 +42,7 @@ final class ModifierTapMonitor: HealthCheckable {
         let create: (CGEventMask, CGEventTapCallBack, UnsafeMutableRawPointer) -> CFMachPort?
         let enable: (CFMachPort, Bool) -> Void
         var isEnabled: (CFMachPort) -> Bool = { CGEvent.tapIsEnabled(tap: $0) }
+        var currentFlags: () -> UInt64 = { CGEventSource.flagsState(.hidSystemState).rawValue }
         var keyDownCount: () -> UInt32 = {
             CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown)
         }
@@ -111,7 +113,8 @@ final class ModifierTapMonitor: HealthCheckable {
     func update(bound: Set<HotKeyPress>) {
         guard bound != self.bound else { return }
         self.bound = bound
-        resetDetectors()
+        // Bindings change on an app switch, often mid-chord, so what is held stays known.
+        cancelPresses(at: ProcessInfo.processInfo.systemUptime)
         timers = Dictionary(uniqueKeysWithValues: ModifierKey.allCases.compactMap(timer(for:)))
         syncTapPresence()
     }
@@ -143,13 +146,18 @@ final class ModifierTapMonitor: HealthCheckable {
         let count = installer.keyDownCount()
         guard count != lastKeyDownCount else { return false }
         lastKeyDownCount = count
-        modifierDetector.cancel()
-        _ = doubleTapDetector.handle(.otherInput, at: now)
-        resetTimers()
+        cancelPresses(at: now)
         return true
     }
 
-    fileprivate func process(isFlagsChanged: Bool, flagsRaw: UInt64, keyCode: Int) {
+    /// Ends every gesture in progress but keeps which modifiers are held.
+    private func cancelPresses(at now: TimeInterval) {
+        modifierDetector.cancel()
+        _ = doubleTapDetector.handle(.otherInput, at: now)
+        resetTimers()
+    }
+
+    fileprivate func process(isFlagsChanged: Bool, flagsRaw: UInt64, keyCode: Int, isAlone: Bool) {
         guard !isPaused else { return }
         // `systemUptime` is monotonic, so a wall-clock adjustment can't turn a tap into a hold.
         let now = ProcessInfo.processInfo.systemUptime
@@ -160,9 +168,14 @@ final class ModifierTapMonitor: HealthCheckable {
             let modifiers = Self.modifiers(in: flags)
             if keyCode == kVK_Function { globeDown = flags.contains(.maskSecondaryFn) }
             let keys = ModifierKey.held(in: flagsRaw, globeDown: globeDown)
-            if let event = modifierDetector.handle(keys, at: now) {
-                handleModifier(event)
+            let event = modifierDetector.handle(keys, at: now)
+            guard isAlone else {
+                _ = doubleTapDetector.handle(
+                    .modifiers(modifiers, hasOtherModifiers: Self.hasOtherModifiers(in: flags)), at: now)
+                cancelPresses(at: now)
+                return
             }
+            if let event { handleModifier(event) }
             input = .modifiers(modifiers, hasOtherModifiers: Self.hasOtherModifiers(in: flags))
         } else {
             modifierDetector.cancel()
@@ -196,6 +209,13 @@ final class ModifierTapMonitor: HealthCheckable {
     private func resetDetectors() {
         doubleTapDetector.reset()
         modifierDetector.reset()
+        let now = ProcessInfo.processInfo.systemUptime
+        let flags = CGEventFlags(rawValue: installer.currentFlags())
+        // A modifier already down when listening starts must not look like a fresh press later.
+        _ = modifierDetector.handle(ModifierKey.held(in: flags.rawValue, globeDown: false), at: now)
+        _ = doubleTapDetector.handle(
+            .modifiers(Self.modifiers(in: flags), hasOtherModifiers: false), at: now)
+        cancelPresses(at: now)
         globeDown = false
         ignoreKeyDowns()
         resetTimers()
@@ -281,6 +301,7 @@ final class ModifierTapMonitor: HealthCheckable {
         runLoopSource = source
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         installer.enable(port, true)
+        resetDetectors()
         needsAccessibility = false
     }
 

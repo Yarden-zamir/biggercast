@@ -38,4 +38,7 @@ final class ComboRegistration {
     }
 
     func release() { timer?.release() }
+
+    /// Its release may never arrive now, so a press in progress must not count or hold.
+    func reset() { timer?.reset() }
 }
