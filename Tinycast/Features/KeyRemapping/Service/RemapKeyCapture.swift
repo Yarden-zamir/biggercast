@@ -11,6 +11,21 @@ extension RemapKey {
         return withUsage(0x7_0000_0000 | usage)
     }
 
+    /// The code an event for this key carries; nil where macOS has none.
+    var virtualKeyCode: Int? {
+        switch id {
+        // macOS reports Print Screen as F13.
+        case "printScreen": kVK_F13
+        case "application": kVK_ContextualMenu
+        case "section": kVK_ISO_Section
+        case "grave": kVK_ANSI_Grave
+        default: Self.keyCodes[usage]
+        }
+    }
+
+    private static let keyCodes = Dictionary(
+        uniqueKeysWithValues: keyboardUsages.map { (0x7_0000_0000 | $0.value, $0.key) })
+
     private static let keyboardUsages: [Int: UInt64] = {
         var result: [Int: UInt64] = [
             kVK_Return: 0x28, kVK_Escape: 0x29, kVK_Delete: 0x2A, kVK_Tab: 0x2B, kVK_Space: 0x2C,

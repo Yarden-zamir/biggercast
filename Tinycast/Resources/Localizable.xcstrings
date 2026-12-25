@@ -12864,6 +12864,58 @@
         }
       }
     },
+    "Add Hold Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste für Halten hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir tecla al mantener"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une touche de maintien"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押しキーを追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길게 누르기 키 추가"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar tecla ao segurar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить клавишу удержания"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加按住时的按键"
+          }
+        }
+      }
+    },
     "Add Remap" : {
       "localizations" : {
         "de" : {
@@ -65028,6 +65080,58 @@
         }
       }
     },
+    "Not applied. A hold needs a free key from F13 to F20, and your remaps and shortcuts use all." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angewendet. Halten braucht eine freie Taste von F13 bis F20, aber deine Umbelegungen und Kurzbefehle nutzen alle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No aplicada. Mantener pulsada requiere una tecla libre de F13 a F20, y tus reasignaciones y atajos las usan todas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non appliquée. Le maintien nécessite une touche libre entre F13 et F20, et vos réaffectations et raccourcis les utilisent toutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用されていません。長押しにはF13〜F20の空きキーが必要ですが、割り当てとショートカットですべて使用中です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "적용되지 않았습니다. 길게 누르기에는 F13~F20 중 빈 키가 필요하지만 재지정과 단축키가 모두 사용 중입니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não aplicado. Segurar exige uma tecla livre de F13 a F20, e seus remapeamentos e atalhos usam todas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не применено. Для удержания нужна свободная клавиша от F13 до F20, но все заняты переназначениями и сочетаниями."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未应用。按住功能需要 F13 至 F20 中的一个空闲按键，但映射和快捷键已全部占用。"
+          }
+        }
+      }
+    },
     "Not Included" : {
       "localizations" : {
         "de" : {
@@ -67316,6 +67420,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这里只有一个布局适合这些窗口"
+          }
+        }
+      }
+    },
+    "Only the tap works. Allow Tinycast under “%@” in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur das Antippen funktioniert. Erlaube Tinycast den Zugriff in den Systemeinstellungen unter „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo funciona la pulsación breve. Permite el acceso a Tinycast en «%@» en Ajustes del Sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul l’appui bref fonctionne. Autorisez Tinycast dans « %@ » dans Réglages Système."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短押しのみ機能します。システム設定の「%@」でTinycastを許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "짧게 누르기만 작동합니다. 시스템 설정의 ‘%@’에서 Tinycast를 허용하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o toque funciona. Permita o acesso do Tinycast em “%@” nos Ajustes do Sistema."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работает только нажатие. Разрешите доступ для Tinycast в разделе «%@» в Системных настройках."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前仅轻按有效。请在“系统设置”的“%@”中允许 Tinycast 访问。"
           }
         }
       }
@@ -83935,6 +84091,58 @@
         }
       }
     },
+    "Secure Input is on, so only the tap works." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die sichere Eingabe ist aktiviert, daher funktioniert nur das Antippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La entrada segura está activada, así que solo funciona la pulsación breve."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La saisie sécurisée est activée, seul l’appui bref fonctionne."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュアな入力がオンのため、短押しのみ機能します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보안 입력이 켜져 있어 짧게 누르기만 작동합니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Entrada Segura está ativada, então só o toque funciona."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включен защищенный ввод, поэтому работает только нажатие."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“安全键盘输入”已开启，因此仅轻按有效。"
+          }
+        }
+      }
+    },
     "See and control what’s playing on your Mac." : {
       "localizations" : {
         "de" : {
@@ -91544,6 +91752,58 @@
         }
       }
     },
+    "Tap %@ for %@. Hold it for %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ antippen: %2$@. Halten: %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %1$@ para %2$@. Mantén pulsada para %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %1$@ pour %2$@. Maintenez pour %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を短く押すと%2$@、長押しすると%3$@。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 키를 짧게 누르면 %2$@, 길게 누르면 %3$@."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em %1$@ para %2$@. Segure para %3$@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажатие %1$@: %2$@. Удержание: %3$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻按 %1$@ 发送 %2$@，按住则发送 %3$@。"
+          }
+        }
+      }
+    },
     "Task List" : {
       "localizations" : {
         "de" : {
@@ -98136,6 +98396,58 @@
         }
       }
     },
+    "To send another key while held, choose Add Hold Key in the second menu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um beim Halten eine andere Taste zu senden, wähle im zweiten Menü „Taste für Halten hinzufügen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para enviar otra tecla al mantener pulsada, elige «Añadir tecla al mantener» en el segundo menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour envoyer une autre touche en maintien, choisissez « Ajouter une touche de maintien » dans le second menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押し中に別のキーを送信するには、2番目のメニューで「長押しキーを追加」を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길게 누를 때 다른 키를 보내려면 두 번째 메뉴에서 ‘길게 누르기 키 추가’를 선택하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para enviar outra tecla ao segurar, escolha “Adicionar tecla ao segurar” no segundo menu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы при удержании отправлялась другая клавиша, выберите «Добавить клавишу удержания» во втором меню."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若要在按住时发送其他按键，请在第二个菜单中选择“添加按住时的按键”。"
+          }
+        }
+      }
+    },
     "To track an extension installed from GitHub earlier, install it from GitHub again." : {
       "localizations" : {
         "de" : {
@@ -104458,6 +104770,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App 支持时。"
+          }
+        }
+      }
+    },
+    "While held" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Halten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al mantener"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En maintien"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長押し時"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "길게 누를 때"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao segurar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При удержании"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住时"
           }
         }
       }
