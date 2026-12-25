@@ -153,7 +153,9 @@ The recorder waits briefly after the
 first release so another press can select the double binding; otherwise it saves the single one.
 Globally, a single modifier fires on release when no double-tap action is bound. When both are bound,
 the single action waits until the double-tap window expires. Another modifier, key, or mouse click
-cancels the gesture, even while a single tap awaits the second. Both the monitor and the recorder
+cancels the gesture, even while a single tap awaits the second. macOS can take a key before the
+listener sees it, as inside Secure Input, so the monitor also compares the system's key-down count
+between modifier events: any key pressed in between cancels the gesture. Both the monitor and the recorder
 track Globe from the physical `kVK_Function` keycode, not just the fn flag, because F-keys also carry it.
 It shares the double-tap's listen-only monitor, permission warning, lifecycle and pause while
 recording. macOS may perform its own Globe action too; set “Press fn/Globe key to” to “Do Nothing” in

@@ -16,6 +16,7 @@ private func modifierTapEventTapCallback(
 
     // macOS follows a bare Globe release with key-down 179; it is not a separate key press.
     if type == .keyDown, event.getIntegerValueField(.keyboardEventKeycode) == 179 {
+        MainActor.assumeIsolated { monitor.ignoreKeyDowns() }
         return Unmanaged.passUnretained(event)
     }
     let isFlagsChanged = type == .flagsChanged
@@ -38,6 +39,9 @@ final class ModifierTapMonitor: HealthCheckable {
         let create: (CGEventMask, CGEventTapCallBack, UnsafeMutableRawPointer) -> CFMachPort?
         let enable: (CFMachPort, Bool) -> Void
         var isEnabled: (CFMachPort) -> Bool = { CGEvent.tapIsEnabled(tap: $0) }
+        var keyDownCount: () -> UInt32 = {
+            CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown)
+        }
 
         static let session = Installer(
             create: { mask, callback, userInfo in
@@ -74,6 +78,7 @@ final class ModifierTapMonitor: HealthCheckable {
     @ObservationIgnored private var pendingSingle: Task<Void, Never>?
     @ObservationIgnored private var pendingBinding: HotKeyBinding?
     private var globeDown = false
+    @ObservationIgnored private var lastKeyDownCount: UInt32 = 0
     @ObservationIgnored private var tapPort: CFMachPort?
     @ObservationIgnored private var runLoopSource: CFRunLoopSource?
     @ObservationIgnored private var sessionTokens: [NotificationToken] = []
@@ -111,10 +116,25 @@ final class ModifierTapMonitor: HealthCheckable {
 
     // MARK: - Detection
 
+    fileprivate func ignoreKeyDowns() {
+        lastKeyDownCount = installer.keyDownCount()
+    }
+
+    /// macOS can take a key before the tap sees it, as inside Secure Input, but still counts it.
+    private func cancelAfterHiddenKeyDown(at now: TimeInterval) {
+        let count = installer.keyDownCount()
+        guard count != lastKeyDownCount else { return }
+        lastKeyDownCount = count
+        modifierDetector.cancel()
+        _ = doubleTapDetector.handle(.otherInput, at: now)
+        cancelPendingSingle()
+    }
+
     fileprivate func process(isFlagsChanged: Bool, flagsRaw: UInt64, keyCode: Int) {
         guard !isPaused else { return }
         // `systemUptime` is monotonic, so a wall-clock adjustment can't turn a tap into a hold.
         let now = ProcessInfo.processInfo.systemUptime
+        cancelAfterHiddenKeyDown(at: now)
         let input: DoubleTapDetector.Input
         if isFlagsChanged {
             let flags = CGEventFlags(rawValue: flagsRaw)
@@ -162,6 +182,8 @@ final class ModifierTapMonitor: HealthCheckable {
                 pendingSingle = Task { [weak self] in
                     try? await Task.sleep(for: ModifierKeyDetector.resolutionWindow)
                     guard !Task.isCancelled, let self else { return }
+                    cancelAfterHiddenKeyDown(at: ProcessInfo.processInfo.systemUptime)
+                    guard !Task.isCancelled else { return }
                     pendingSingle = nil
                     pendingBinding = nil
                     onTrigger?(key.singleBinding)
@@ -182,6 +204,7 @@ final class ModifierTapMonitor: HealthCheckable {
         doubleTapDetector.reset()
         modifierDetector.reset()
         globeDown = false
+        ignoreKeyDowns()
         cancelPendingSingle()
     }
 
