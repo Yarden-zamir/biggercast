@@ -55,6 +55,24 @@ struct LoneModifierTests {
         #expect(keyboard.triggered == [.modifier(.leftCommand)])
     }
 
+    @Test func aTapOrHoldKeyHeldAsAModifierIsNotThatModifierAlone() throws {
+        let keyboard = try ModifierKeyboard(bound: [.modifier(.leftCommand)])
+        keyboard.command(down: true, tag: TapOrHoldTap.syntheticTag)
+        keyboard.command(down: false, tag: TapOrHoldTap.syntheticTag)
+        #expect(keyboard.triggered.isEmpty)
+    }
+
+    @Test func aHeldModifierFiresWhileItIsStillDown() async throws {
+        let hold = HotKeyPress(
+            KeyGesture(key: .modifier(.leftCommand), style: PressStyle(taps: 1, holds: true)))
+        let keyboard = try ModifierKeyboard(bound: [hold, .modifier(.leftCommand)])
+        keyboard.command(down: true)
+        for _ in 0..<40 where keyboard.triggered.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(keyboard.triggered == [hold])
+        keyboard.command(down: false)
+        #expect(keyboard.triggered == [hold])
+    }
+
     @Test func theKeyMacOSSendsAfterGlobeIsNotAPress() throws {
         let keyboard = try ModifierKeyboard(bound: [.doubleGlobe])
         for _ in 0..<2 {
@@ -95,9 +113,9 @@ private final class ModifierKeyboard {
         _ = try #require(callback)
     }
 
-    func command(down: Bool) {
+    func command(down: Bool, tag: Int64 = 0) {
         let flags = CGEventFlags.maskCommand.rawValue | ModifierKey.leftCommand.deviceMask
-        send(.flagsChanged, keyCode: kVK_Command, flags: down ? flags : 0)
+        send(.flagsChanged, keyCode: kVK_Command, flags: down ? flags : 0, tag: tag)
     }
 
     func globe(down: Bool) {
@@ -106,13 +124,14 @@ private final class ModifierKeyboard {
             flags: down ? CGEventFlags.maskSecondaryFn.rawValue : 0)
     }
 
-    func send(_ type: CGEventType, keyCode: Int, flags: UInt64) {
+    func send(_ type: CGEventType, keyCode: Int, flags: UInt64, tag: Int64 = 0) {
         guard
             let event = CGEvent(
                 keyboardEventSource: nil, virtualKey: CGKeyCode(keyCode), keyDown: true),
             let proxy = OpaquePointer(bitPattern: 1)
         else { return }
         event.type = type
+        event.setIntegerValueField(.eventSourceUserData, value: tag)
         event.flags = CGEventFlags(rawValue: flags)
         _ = callback?(proxy, type, event, userInfo)
     }

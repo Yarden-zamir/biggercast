@@ -212,7 +212,9 @@ final class HotKeyManager {
 
     func binding(for action: HotKeyAction) -> HotKeyBinding? { bindings[action] }
 
-    var boundKeyCodes: Set<Int> { Set(bindings.values.compactMap { $0.shortcut?.carbonKeyCode }) }
+    var boundKeyCodes: Set<Int> {
+        Set(bindings.values.flatMap(\.triggers).compactMap { $0.press.shortcut?.carbonKeyCode })
+    }
 
     /// Onboarding's listener: it stays open across commits until `recordingAction` is cleared.
     func startListening(for action: HotKeyAction) {

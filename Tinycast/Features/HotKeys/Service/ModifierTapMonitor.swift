@@ -19,7 +19,9 @@ private func modifierTapEventTapCallback(
         MainActor.assumeIsolated { monitor.ignoreKeyDowns() }
         return Unmanaged.passUnretained(event)
     }
-    let isFlagsChanged = type == .flagsChanged
+    // A tap-or-hold key acting as a modifier is not that modifier pressed alone.
+    let isTapOrHold = event.getIntegerValueField(.eventSourceUserData) == TapOrHoldTap.syntheticTag
+    let isFlagsChanged = type == .flagsChanged && !isTapOrHold
     let flagsRaw = event.flags.rawValue
     let keyCode =
         type == .keyDown || isFlagsChanged
