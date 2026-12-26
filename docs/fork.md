@@ -69,7 +69,8 @@ Data the removed features saved stays on disk and in the Keychain, unused.
 
 `.github/workflows/fork-ci.yml` runs on each pull request to `main`, each push to `main` and on
 demand. The `Lint and test` job runs `Scripts/lint.sh` and the suite on GitHub's `xcode-27` runner.
-Separate jobs run `Scripts/fork/test-install.sh` and check that no upstream workflow is active.
+Separate jobs check that no upstream workflow is active and, when a change touches the installer, its
+certificate pin or this workflow, run `Scripts/fork/test-install.sh`.
 Builds use ad-hoc signing and need no secrets.
 
 [Focus locally](testing.md#the-test-suite) during iteration. CI exercises the full default suite
@@ -93,16 +94,18 @@ its own, then runs lint and the full suite, including the Vision tests that the 
 It needs Xcode 27, `swiftlint` and `node`.
 
 Exit 75 means "not on this Mac": a tool is missing, the lid is closed on battery, or another test run
-is active. When every Mac says so or is offline, kitshn starts Fork CI with the inputs `sha` and `pr`.
+is still active after ten minutes. When every Mac says so or is offline, kitshn starts Fork CI with the
+inputs `sha` and `pr`. If GitHub has no machine free either, it tries both again, up to three rounds.
 A failed check never falls back. Code from another fork never runs on a personal Mac; GitHub checks it.
 
-Tests run inside the Debug app, so hold `/tmp/tinycast-xcodebuild.lock` (`mkdir`) for a run by hand.
+Tests run inside the Debug app, so only one run at a time is safe. Start one by hand with
+`lockf -k /tmp/tinycast-tests.lock xcodebuild test …`, which waits for its turn.
 
 ## Fork Release
 
 `.github/workflows/fork-release.yml` runs when Fork CI passes on a push to `main`, and skips a commit
-that changes only docs, workflows or `Scripts/fork` since the last release. It builds that exact commit and publishes
-`fork-v<upstream version>-<run>.<attempt>-<commit>` with `Tinycast-<tag>.zip` and its `.sha256`. The
+that changes only docs, workflows or `Scripts/fork` since the last release. It builds that exact commit
+and publishes `fork-v<upstream version>-<run>.<attempt>-<commit>` with `Tinycast-<tag>.zip` and its `.sha256`. The
 app keeps upstream's bundle id. Its version is the newest upstream release tag in the tree, and its
 build number is 100000 plus the run number, above upstream's.
 
