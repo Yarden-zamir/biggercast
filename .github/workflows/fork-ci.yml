@@ -4,8 +4,6 @@ name: Fork CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
   # kitshn starts it with these inputs when no Mac of ours can run Scripts/fork/mac-checks.sh.
   workflow_dispatch:
     inputs:
@@ -52,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # A pull request and a push to main both check out a merge, whose first parent is main.
+          # A pull request checks out its merge, whose first parent is main.
           fetch-depth: 2
           persist-credentials: false
       - id: diff
@@ -86,9 +84,12 @@ jobs:
       - name: Install, update, refuse and roll back in a scratch folder
         run: Scripts/fork/test-install.sh
 
+  # A personal Mac runs these for our own branches, and starts this workflow when it cannot.
   test:
     name: Lint and test
-    if: github.repository == 'Yarden-zamir/biggercast'
+    if: >-
+      github.repository == 'Yarden-zamir/biggercast' && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: xcode-27
     timeout-minutes: 75
     steps:

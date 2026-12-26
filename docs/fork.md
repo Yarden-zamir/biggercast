@@ -67,10 +67,12 @@ Data the removed features saved stays on disk and in the Keychain, unused.
 
 ## Fork CI
 
-`.github/workflows/fork-ci.yml` runs on each pull request to `main`, each push to `main` and on
-demand. The `Lint and test` job runs `Scripts/lint.sh` and the suite on GitHub's `xcode-27` runner.
-Separate jobs check that no upstream workflow is active and, when a change touches the installer, its
-certificate pin or this workflow, run `Scripts/fork/test-install.sh`.
+`.github/workflows/fork-ci.yml` runs on each pull request to `main` and on demand. Branch protection
+requires `kitshn / build`, `Installer` and `Upstream workflows stay disabled`. For a branch of this
+repository a personal Mac runs lint and the suite ([below](#checks-on-your-own-mac)). For a pull request
+from another fork the `Lint and test` job does it on GitHub's `xcode-27` runner; `kitshn / build` stays
+missing there, so an owner merges it. Separate jobs check that no upstream workflow is active and, when a
+change touches the installer, its certificate pin or this workflow, run `Scripts/fork/test-install.sh`.
 Builds use ad-hoc signing and need no secrets.
 
 [Focus locally](testing.md#the-test-suite) during iteration. CI exercises the full default suite
