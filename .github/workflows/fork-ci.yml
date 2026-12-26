@@ -47,7 +47,7 @@ jobs:
     name: Installer
     if: github.repository == 'Yarden-zamir/biggercast'
     # Needs no Xcode, so it stays off the scarce xcode-27 runners.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +59,7 @@ jobs:
   test:
     name: Lint and test
     if: github.repository == 'Yarden-zamir/biggercast'
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
