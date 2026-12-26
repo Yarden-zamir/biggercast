@@ -67,3 +67,5 @@ struct PressCounter: Sendable {
         return styles.contains(style) ? .fire(style) : .none
     }
 }
+
+let kitshnCheckMustFail: Int = "not a number"
