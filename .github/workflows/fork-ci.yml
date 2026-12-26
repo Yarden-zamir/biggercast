@@ -43,9 +43,39 @@ jobs:
             exit 1
           fi
 
+  changes:
+    name: Find installer changes
+    if: github.repository == 'Yarden-zamir/biggercast'
+    runs-on: ubuntu-latest
+    outputs:
+      installer: ${{ steps.diff.outputs.installer }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request and a push to main both check out a merge, whose first parent is main.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          installer=true
+          # kitshn's fallback replaces only the checks a Mac would have run.
+          if [[ -n "$SHA" ]]; then
+            installer=false
+          elif [[ "$EVENT" != workflow_dispatch ]] && git diff --quiet HEAD^1 HEAD -- \
+            Scripts/fork/install.sh Scripts/fork/test-install.sh Scripts/fork/signing-cert.sha256 \
+            .github/workflows/fork-ci.yml; then
+            installer=false
+          fi
+          echo "installer=$installer" | tee -a "$GITHUB_OUTPUT"
+
   install:
     name: Installer
-    if: github.repository == 'Yarden-zamir/biggercast'
+    needs: changes
+    # Branch protection counts a skipped job as passed, so only a clear "false" may skip it.
+    if: always() && github.repository == 'Yarden-zamir/biggercast' && needs.changes.outputs.installer != 'false'
     # Needs no Xcode, so it stays off the scarce xcode-27 runners.
     runs-on: macos-26
     timeout-minutes: 15
