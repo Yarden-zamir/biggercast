@@ -21,10 +21,11 @@ if ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = Yes' 
 fi
 
 # The tests run inside the Debug app, so two runs at once would share its state.
-lock=/tmp/tinycast-xcodebuild.lock
-mkdir "$lock" 2> /dev/null || not_here "another Tinycast test run is active"
+# The kernel drops the lock with this process, so a killed run never blocks the next one.
+exec 9> /tmp/tinycast-tests.lock
+lockf -s -t 600 9 || not_here "another Tinycast test run is active"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"; rmdir "$lock"' EXIT
+trap 'rm -rf "$work"' EXIT
 
 # A clone of its own, because the tags fetched below must not reach the checkout's shared store.
 commit="$(git rev-parse HEAD)"
@@ -42,8 +43,9 @@ GITHUB_ENV="$env_file" Scripts/select-xcode.sh
 DEVELOPER_DIR="$(sed -n 's/^DEVELOPER_DIR=//p' "$env_file")"
 export DEVELOPER_DIR
 
-Scripts/lint.sh
+# Closed for both, or a program they leave behind would keep the lock.
+Scripts/lint.sh 9>&-
 caffeinate -i xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast \
     -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
-    CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO
+    CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO 9>&-
 echo "✓ Lint and tests passed"
