@@ -111,4 +111,21 @@ done
 [[ "$(run --list | wc -l | tr -d ' ')" == 3 ]] || fail "keeps three backups"
 pass "keeps only the three newest replaced apps"
 
+# A stand-in curl serves the release, in the locale where bash 3.2 misreads a name before "…".
+mkdir -p "$scratch/bin"
+download="$(make_app 6.0.0 "Install Test Fork" e)"
+cat >"$scratch/bin/curl" <<EOF
+#!/bin/bash
+case "\${*: -1}" in
+    */releases/latest) echo '{"tag_name": "fork-v6"}' ;;
+    *.sha256) shasum -a 256 "$download" >"\$3" ;;
+    *.zip) cp "$download" "\$3" ;;
+    *) exit 22 ;;
+esac
+EOF
+chmod +x "$scratch/bin/curl"
+PATH="$scratch/bin:$PATH" LC_ALL=en_US.UTF-8 run >/dev/null
+[[ "$(installed_version)" == 6.0.0 ]] || fail "download"
+pass "downloads and installs the latest release"
+
 echo "All install checks passed."

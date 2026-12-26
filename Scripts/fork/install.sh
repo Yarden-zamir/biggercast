@@ -117,7 +117,7 @@ download_release() {
     tag="$(/usr/bin/plutil -extract tag_name raw -o - - <<<"$json")"
     [[ "$tag" == fork-* ]] || die "Release $tag is not a fork release."
     local base="https://github.com/$REPO/releases/download/$tag"
-    say "Downloading $tag…"
+    say "Downloading ${tag}…"
     curl -fsSL -o "$work/Tinycast.zip" "$base/Tinycast-$tag.zip"
     curl -fsSL -o "$work/Tinycast.zip.sha256" "$base/Tinycast-$tag.zip.sha256"
     local expected actual
