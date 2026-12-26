@@ -170,7 +170,16 @@ per-row Strings left about 30 MB behind, and the merge keeps a cold start level 
 The diff reads a copy of the state that is released before its result is written, so writing never
 copies the overlay: holding that copy across the write cost 1.7 ms per change at 30,000 overlay entries.
 `MustScanSubDirs` rescans a folder recursively. History loss at or above a root, a moved root or more
-than 100,000 changes since the snapshot trigger a background rebuild.
+than 100,000 changes since the snapshot ask for an automatic rebuild.
+
+`FileIndexRebuildPacing` keeps automatic rebuilds at least 15 minutes apart, or ten times the last
+crawl's duration if that is longer, up to an hour. A disk busy enough to make macOS drop events
+would otherwise make each crawl start the next. Requests in between become one rebuild at the end of
+the wait, and one that arrives during a crawl waits after it, because the crawl may have passed the
+lost folder already. Until then the current index answers and live changes still land; only what a
+dropped event would have named is missing. Rebuilding by hand and changing scopes or ignore rules
+start at once and replace a waiting rebuild. An automatic crawl runs at utility priority. The log
+category `FileIndex` names the reason, duration and item count of every crawl.
 
 ## Type filter
 

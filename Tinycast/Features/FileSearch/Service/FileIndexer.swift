@@ -1,5 +1,6 @@
 import CoreServices
 import Foundation
+import OSLog
 
 /// The crawl runs in `FileIndexHelper`, so its memory leaves when that process exits.
 @MainActor
@@ -23,10 +24,16 @@ final class FileIndexer {
     @ObservationIgnored private var isEnabled = false
     @ObservationIgnored private var watcher: FileSystemWatcher?
     @ObservationIgnored private(set) var buildTask: Task<Void, Never>?
+    /// The one automatic rebuild waiting for its turn; every request until then is part of it.
+    @ObservationIgnored private var pendingRebuild: Task<Void, Never>?
+    @ObservationIgnored private var lastCrawl: (end: Date, duration: TimeInterval)?
     @ObservationIgnored private var liveRefresh: Task<Void, Never>?
     @ObservationIgnored private var isRecentStale = false
     private let directory: URL
     private let hasFullDiskAccess: () -> Bool
+    private let pacing: FileIndexRebuildPacing
+    private let crawl: FileIndexBuild.Crawl
+    private static let logger = Logger(subsystem: "com.tinycast", category: "FileIndex")
     @ObservationIgnored private let events = DispatchQueue(
         label: "com.tinycast.file-index.events", qos: .utility)
 
@@ -35,10 +42,14 @@ final class FileIndexer {
     init(
         directory: URL = AppPaths.applicationSupport().appending(
             path: "FileIndex", directoryHint: .isDirectory),
-        hasFullDiskAccess: @escaping () -> Bool = Permissions.hasFullDiskAccess
+        hasFullDiskAccess: @escaping () -> Bool = Permissions.hasFullDiskAccess,
+        pacing: FileIndexRebuildPacing = FileIndexRebuildPacing(),
+        crawl: @escaping FileIndexBuild.Crawl = FileIndexBuild.run
     ) {
         self.directory = directory
         self.hasFullDiskAccess = hasFullDiskAccess
+        self.pacing = pacing
+        self.crawl = crawl
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -64,7 +75,7 @@ final class FileIndexer {
             guard hasFullDiskAccess() else { return loseAccess() }
             resetIndex(policy: policy)
         }
-        build(after: .seconds(1))
+        build(.policyChanged, after: .seconds(1))
     }
 
     /// Full Disk Access can be granted or revoked at any time, and nothing announces it.
@@ -81,7 +92,7 @@ final class FileIndexer {
     func rebuild() {
         guard isEnabled, let policy, !policy.roots.isEmpty else { return }
         if status == .needsAccess { return activate() }
-        build(after: .zero)
+        build(.manual)
     }
 
     private func activate() {
@@ -106,7 +117,7 @@ final class FileIndexer {
                 index.replace(with: nil, policy: policy)
                 onIndexChanged?()
             }
-            build(after: .zero)
+            build(.noIndex)
         }
     }
 
@@ -119,6 +130,8 @@ final class FileIndexer {
     private func resetIndex(policy: FileSearchPolicy? = nil) {
         buildTask?.cancel()
         buildTask = nil
+        pendingRebuild?.cancel()
+        pendingRebuild = nil
         liveRefresh?.cancel()
         liveRefresh = nil
         isRecentStale = false
@@ -145,13 +158,13 @@ final class FileIndexer {
         let apply: @Sendable ([FileSystemWatcher.Event]) -> Void = { [weak self] batch in
             let countBefore = index.itemCount
             let recentBefore = index.recentRevision
-            let needsRebuild = Self.handle(batch, roots: roots, index: index)
+            let reason = Self.handle(batch, roots: roots, index: index)
             let recentChanged = index.recentRevision != recentBefore
             // Most batches touch neither the count nor Recent, and need no trip to the main actor.
-            guard needsRebuild || recentChanged || index.itemCount != countBefore else { return }
+            guard reason != nil || recentChanged || index.itemCount != countBefore else { return }
             Task { @MainActor in
-                if needsRebuild {
-                    self?.requestRebuild()
+                if let reason {
+                    self?.requestRebuild(reason)
                 } else {
                     self?.scheduleLiveRefresh(recentChanged: recentChanged)
                 }
@@ -163,19 +176,19 @@ final class FileIndexer {
 
     private nonisolated static func handle(
         _ batch: [FileSystemWatcher.Event], roots: [String], index: FileIndex
-    ) -> Bool {
+    ) -> FileIndexRebuildReason? {
         var folders: [String: Bool] = [:]
         for event in batch where !event.has(kFSEventStreamEventFlagHistoryDone) {
             if event.has(kFSEventStreamEventFlagRootChanged)
                 || event.has(kFSEventStreamEventFlagEventIdsWrapped)
             {
-                return true
+                return .droppedEvents
             }
             var path = event.path
             if path.count > 1, path.hasSuffix("/") { path.removeLast() }
             let recursive = event.has(kFSEventStreamEventFlagMustScanSubDirs)
             if recursive, roots.contains(where: { FileSearchScope.contains(path, $0) }) {
-                return true
+                return .droppedEvents
             }
             folders[path] = (folders[path] ?? false) || recursive
         }
@@ -184,13 +197,29 @@ final class FileIndexer {
             for (path, recursive) in folders where index.apply(folder: path, recursive: recursive) {
                 needsRebuild = true
             }
-            return needsRebuild
+            return needsRebuild ? .manyChanges : nil
         }
     }
 
-    private func requestRebuild() {
-        guard buildTask == nil else { return }
-        rebuild()
+    /// Runs at once after a long enough rest, and otherwise once when the rest is over.
+    func requestRebuild(_ reason: FileIndexRebuildReason) {
+        guard isEnabled, status != .needsAccess, pendingRebuild == nil else { return }
+        // A running crawl may have passed what was just lost, so its own end starts the wait.
+        let running = buildTask
+        pendingRebuild = Task { [weak self] in
+            await running?.value
+            guard let self, !Task.isCancelled else { return }
+            let last = lastCrawl ?? index.snapshot.map { (end: $0.builtAt, duration: 0) }
+            let delay = pacing.delay(at: .now, lastEnd: last?.end, lastDuration: last?.duration ?? 0)
+            if delay > 0 {
+                Self.logger.info(
+                    "Rebuild in \(Int(delay), privacy: .public) s: \(reason.rawValue, privacy: .public)")
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+            }
+            pendingRebuild = nil
+            build(reason)
+        }
     }
 
     /// At most once a second, so a burst of disk activity redraws the count and Recent once.
@@ -212,9 +241,12 @@ final class FileIndexer {
     }
 
     /// A newer request cancels this one, which terminates its helper.
-    private func build(after delay: Duration) {
+    private func build(_ reason: FileIndexRebuildReason, after delay: Duration = .zero) {
         guard let policy else { return }
         buildTask?.cancel()
+        // Whatever an automatic rebuild was waiting to repair, this crawl covers.
+        pendingRebuild?.cancel()
+        pendingRebuild = nil
         let request = policy.request
         let fingerprint = policy.fingerprint
         let output = indexURL
@@ -230,10 +262,15 @@ final class FileIndexer {
             let report: @Sendable (Int) -> Void = { [weak self] count in
                 Task { @MainActor in self?.progress(count) }
             }
-            let result = await FileIndexBuild.run(
-                request: request, output: output, progress: report)
+            let start = Date.now
+            guard let crawl = self?.crawl else { return }
+            // Utility work goes to the efficiency cores; only a person waiting is worth more.
+            let result = await crawl(request, output, reason.isAutomatic ? .utility : .userInitiated, report)
             guard let self, !Task.isCancelled else { return }
             buildTask = nil
+            let duration = Date.now.timeIntervalSince(start)
+            lastCrawl = (.now, duration)
+            defer { log(reason, result, duration: duration) }
             guard hasFullDiskAccess() else { return loseAccess() }
             if result == .unavailable {
                 resetIndex(policy: policy)
@@ -251,6 +288,17 @@ final class FileIndexer {
         }
     }
 
+    private func log(
+        _ reason: FileIndexRebuildReason, _ result: FileIndexBuild.Outcome, duration: TimeInterval
+    ) {
+        Self.logger.notice(
+            """
+            Crawl \(String(describing: result), privacy: .public): \(reason.rawValue, privacy: .public), \
+            \(duration, format: .fixed(precision: 1), privacy: .public) s, \
+            \(self.index.itemCount, privacy: .public) items
+            """)
+    }
+
     private func progress(_ count: Int) {
         guard buildTask != nil, case .building = status else { return }
         status = .building(items: count)
@@ -263,11 +311,16 @@ enum FileIndexBuild {
         case built, unavailable, failed
     }
 
+    typealias Crawl =
+        @Sendable (
+            FileSearchPolicy.Request, URL, QualityOfService, @escaping @Sendable (Int) -> Void
+        ) async -> Outcome
+
     private static let queue = DispatchQueue(
         label: "com.tinycast.file-index.build", qos: .utility, attributes: .concurrent)
 
     static func run(
-        request: FileSearchPolicy.Request, output: URL,
+        request: FileSearchPolicy.Request, output: URL, priority: QualityOfService = .userInitiated,
         progress: @escaping @Sendable (Int) -> Void
     ) async -> Outcome {
         guard !Task.isCancelled, let payload = try? JSONEncoder().encode(request) else {
@@ -283,7 +336,7 @@ enum FileIndexBuild {
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
-        process.qualityOfService = .userInitiated
+        process.qualityOfService = priority
         guard let exit = try? process.runObservingExit() else { return .failed }
         // Cancellation can land between the check above and the launch, which nothing else catches.
         if Task.isCancelled { terminate(process) }
