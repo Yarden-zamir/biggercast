@@ -80,8 +80,9 @@ recovery. Form rendering runs in CI with the other AppKit tests.
 
 If GitHub reports that a runner never acquired the job, no test ran. Check runner availability
 before investigating the suite, and requeue it with
-`gh run rerun <run> -R Yarden-zamir/biggercast --failed`. Once the job starts, compare the Test step duration with Xcode's
-`Testing started completed` elapsed time. The step also includes building the test host and bundle.
+`gh run rerun <run> -R Yarden-zamir/biggercast --failed`. Once the job starts, compare the Test step
+duration with Xcode's `Testing started completed` elapsed time. The step also includes building the
+test host and bundle.
 
 ### Checks on your own Mac
 
