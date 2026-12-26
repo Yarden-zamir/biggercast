@@ -172,9 +172,12 @@ copies the overlay: holding that copy across the write cost 1.7 ms per change at
 `MustScanSubDirs` rescans a folder recursively. History loss at or above a root, a moved root or more
 than 100,000 changes since the snapshot ask for an automatic rebuild.
 
-`FileIndexRebuildPacing` keeps automatic rebuilds at least 15 minutes apart, or ten times the last
-crawl's duration if that is longer, up to an hour. A disk busy enough to make macOS drop events
-would otherwise make each crawl start the next. Requests in between become one rebuild at the end of
+`FileIndexRebuildPacing` keeps automatic rebuilds at least an hour apart, or a hundred times the last
+crawl's duration if that is longer, up to four hours. A disk busy enough to make macOS drop events
+would otherwise make each crawl start the next. On a developer's Mac with 3.7 million items a
+15-minute rest became the schedule: 12 crawls in three hours, each moving the item count by under 1 %.
+Leaving ignored folders out of the stream does not help: over 40 minutes a second stream without the
+busiest eight had 74 % fewer events and was still told of drops, at the same moments (`UserDropped`). Requests in between become one rebuild at the end of
 the wait, and one that arrives during a crawl waits after it, because the crawl may have passed the
 lost folder already. Until then the current index answers and live changes still land; only what a
 dropped event would have named is missing. Rebuilding by hand and changing scopes or ignore rules
