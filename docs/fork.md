@@ -103,17 +103,25 @@ Tests run inside the Debug app, so only one run at a time is safe. Start one by 
 
 ## Fork Release
 
-`.github/workflows/fork-release.yml` runs when Fork CI passes on a push to `main`, and skips a commit
-that changes only docs, workflows or `Scripts/fork` since the last release. It builds that exact commit
-and publishes `fork-v<upstream version>-<run>.<attempt>-<commit>` with `Tinycast-<tag>.zip` and its `.sha256`. The
-app keeps upstream's bundle id. Its version is the newest upstream release tag in the tree, and its
-build number is 100000 plus the run number, above upstream's.
+1. A push to `main` that changes more than docs, workflows or `Scripts/fork` gets the tag
+   `fork-v<upstream version>-<build>.0-<commit>` from `.github/workflows/fork-release.yml`. The build is
+   the number of commits on `main`.
+2. kitshn runs `Scripts/fork/mac-release.sh` for that tag on a personal Mac: lint, the full suite, then
+   `Scripts/fork/build-release.sh`. It publishes `Tinycast-<tag>.zip` and its `.sha256` as the release.
+3. When no Mac can, kitshn starts the workflow with `sha` and `tag`. GitHub runs the same steps and the
+   same `build-release.sh`, and publishes. A failed test or build publishes nothing.
+
+The app keeps upstream's bundle id. Its version is the newest upstream release tag in the tree, and its
+build number is 100000 plus the build, above upstream's.
 
 The build is signed with the fork's self-signed certificate **Tinycast Fork**. macOS keeps
 Accessibility and Input Monitoring grants across updates only while the certificate stays the same.
 
 - The certificate, key and `.p12` password are in `_shared/signing/` of the local repository
   container, never in Git.
+- The kitshn card **Tinycast signing keys** holds the same two values for the personal Mac. Only a commit
+  on `main` gets them. The scripts take them out of the environment before tests or builds run, and sign
+  from a temporary keychain that is deleted afterwards.
 - The `fork-release` environment holds `FORK_SIGNING_P12_BASE64` and `FORK_SIGNING_P12_PASSWORD`. It
   deploys from `main` only, and no pull request workflow references it.
 - `Scripts/fork/signing-cert.sha256` pins the certificate. The release job and the installer refuse
