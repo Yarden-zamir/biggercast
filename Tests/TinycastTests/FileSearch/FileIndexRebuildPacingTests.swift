@@ -10,8 +10,8 @@ struct FileIndexRebuildPacingTests {
 
     @Test(arguments: [
         // seconds since the last crawl, its duration, the wait that is left
-        (0.0, 5.0, 900.0), (600, 5, 300), (900, 5, 0), (5000, 5, 0), (0, 50, 900), (0, 200, 2000),
-        (0, 9000, 3600)
+        (0.0, 5.0, 3600.0), (600, 5, 3000), (3600, 5, 0), (5000, 5, 0), (0, 36, 3600), (0, 60, 6000),
+        (0, 9000, 14_400)
     ])
     func anAutomaticRebuildWaitsOutTheRest(_ passed: Double, _ duration: Double, _ wait: Double) {
         let now = Self.end.addingTimeInterval(passed)
@@ -24,7 +24,7 @@ struct FileIndexRebuildPacingTests {
 
     @Test func aClockSetBackPostponesByOneGapAtMost() {
         let now = Self.end.addingTimeInterval(-86_400)
-        #expect(pacing.delay(at: now, lastEnd: Self.end, lastDuration: 5) == 900)
+        #expect(pacing.delay(at: now, lastEnd: Self.end, lastDuration: 5) == 3600)
     }
 
     @Test func onlyRebuildsNobodyWaitsForArePaced() {
