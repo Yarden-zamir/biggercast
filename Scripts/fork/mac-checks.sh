@@ -45,7 +45,12 @@ export DEVELOPER_DIR
 
 # Closed for both, or a program they leave behind would keep the lock.
 Scripts/lint.sh 9>&-
-caffeinate -i xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast \
+if ! caffeinate -i xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast \
     -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
-    CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO 9>&-
+    CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO 9>&- 2>&1 | tee "$work/test.log"; then
+    # Shown on the lines of the pull request. The paths in the log start with this clone's folder.
+    sed -nE 's|^.*/tinycast/([^:]+):([0-9]+):([0-9]+:)? error: (.*)$|::error file=\1,line=\2::\4|p' \
+        "$work/test.log" | sort -u | head -50
+    exit 1
+fi
 echo "✓ Lint and tests passed"
