@@ -1077,7 +1077,7 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
         let target = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         let candidates = NSWorkspace.shared.urlsForApplications(toOpen: target)
         guard candidates.count > 1 else {
-            NSWorkspace.shared.open(target)
+            AppLauncher.open(target)
             return
         }
         let panel = NSAlert()
