@@ -69,10 +69,12 @@ Data the removed features saved stays on disk and in the Keychain, unused.
 
 `.github/workflows/fork-ci.yml` runs on each pull request to `main` and on demand. Branch protection
 requires `kitshn / build`, `Installer` and `Upstream workflows stay disabled`. For a branch of this
-repository a personal Mac runs lint and the suite ([below](#checks-on-your-own-mac)). For a pull request
-from another fork the `Lint and test` job does it on GitHub's `xcode-27` runner; `kitshn / build` stays
-missing there, so an owner merges it. Separate jobs check that no upstream workflow is active and, when a
-change touches the installer, its certificate pin or this workflow, run `Scripts/fork/test-install.sh`.
+repository a personal Mac runs lint, the suite and the installer check
+([below](#checks-on-your-own-mac)); GitHub skips its own `Installer` job, which counts as passed. For a
+pull request from another fork the `Lint and test` and `Installer` jobs do it on GitHub's runners;
+`kitshn / build` stays missing there, so an owner merges it. A separate job checks that no upstream
+workflow is active. The installer check is `Scripts/fork/test-install.sh`. It runs only when
+`Scripts/fork/installer-changed.sh` finds a change to the installer, its certificate pin or the check.
 Builds use ad-hoc signing and need no secrets.
 
 [Focus locally](testing.md#the-test-suite) during iteration. CI exercises the full default suite
@@ -92,7 +94,9 @@ test host and bundle.
 GitHub's `xcode-27` runners can be busy for hours, so [kitshn](https://github.com/Yarden-zamir/kitshn)
 also checks a pull request on a personal Mac and reports it as `kitshn / build`. It runs
 `Scripts/fork/mac-checks.sh` in a checkout of the head commit. The script merges `main` in a clone of
-its own, then runs lint and the full suite, including the Vision tests that the hosted runner skips.
+its own, runs the installer check if it applies, then lint and the full suite, including the Vision
+tests that the hosted runner skips. The installer check adds a temporary keychain to the search list and
+removes it at the end.
 It needs Xcode 27, `swiftlint` and `node`.
 
 Exit 75 means "not on this Mac": a tool is missing, the lid is closed on battery, or another test run
