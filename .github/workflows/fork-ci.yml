@@ -41,50 +41,59 @@ jobs:
             exit 1
           fi
 
+  # A personal Mac runs the jobs below for our own branches, and starts this workflow when it cannot.
   changes:
     name: Find installer changes
-    if: github.repository == 'Yarden-zamir/biggercast'
+    if: >-
+      github.repository == 'Yarden-zamir/biggercast' && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     outputs:
       installer: ${{ steps.diff.outputs.installer }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # A pull request checks out its merge, whose first parent is main.
-          fetch-depth: 2
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
+      - name: Merge main into the commit kitshn asked for
+        if: inputs.sha
+        run: git -c user.name=checks -c user.email=checks@localhost merge --no-edit origin/main
       - id: diff
         env:
-          EVENT: ${{ github.event_name }}
-          SHA: ${{ inputs.sha }}
+          # A pull request checks out its merge, whose first parent is main.
+          BASE: ${{ inputs.sha && 'origin/main' || 'HEAD^1' }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && !inputs.sha }}
         run: |
-          installer=true
-          # kitshn's fallback replaces only the checks a Mac would have run.
-          if [[ -n "$SHA" ]]; then
-            installer=false
-          elif [[ "$EVENT" != workflow_dispatch ]] && git diff --quiet HEAD^1 HEAD -- \
-            Scripts/fork/install.sh Scripts/fork/test-install.sh Scripts/fork/signing-cert.sha256 \
-            .github/workflows/fork-ci.yml; then
-            installer=false
-          fi
+          installer=false
+          if [[ "$BY_HAND" == true ]] || Scripts/fork/installer-changed.sh "$BASE"; then installer=true; fi
           echo "installer=$installer" | tee -a "$GITHUB_OUTPUT"
 
   install:
     name: Installer
     needs: changes
     # Branch protection counts a skipped job as passed, so only a clear "false" may skip it.
-    if: always() && github.repository == 'Yarden-zamir/biggercast' && needs.changes.outputs.installer != 'false'
+    if: >-
+      always() && needs.changes.outputs.installer != 'false' &&
+      github.repository == 'Yarden-zamir/biggercast' && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository)
     # Needs no Xcode, so it stays off the scarce xcode-27 runners.
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
+      - name: Merge main into the commit kitshn asked for
+        if: inputs.sha
+        run: git -c user.name=checks -c user.email=checks@localhost merge --no-edit origin/main
       - name: Install, update, refuse and roll back in a scratch folder
         run: Scripts/fork/test-install.sh
 
-  # A personal Mac runs these for our own branches, and starts this workflow when it cannot.
   test:
     name: Lint and test
     if: >-
