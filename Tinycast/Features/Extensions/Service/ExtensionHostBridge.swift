@@ -536,7 +536,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             return
         }
         guard let appIdentifier = application else {
-            NSWorkspace.shared.open(url)
+            AppLauncher.open(url)
             return
         }
         let appURL =
@@ -544,7 +544,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             ? URL(fileURLWithPath: appIdentifier)
             : NSWorkspace.shared.urlForApplication(withBundleIdentifier: appIdentifier)
         guard let appURL else {
-            NSWorkspace.shared.open(url)
+            AppLauncher.open(url)
             return
         }
         NSWorkspace.shared.open(

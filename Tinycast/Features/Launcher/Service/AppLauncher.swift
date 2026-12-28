@@ -9,9 +9,11 @@ enum AppLauncher {
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
     }
 
+    /// `open(_:)` alone blocks until the app has launched, and every shortcut waits with it.
     @MainActor
     static func open(_ url: URL) {
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.open(
+            url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
     }
 
     @MainActor
